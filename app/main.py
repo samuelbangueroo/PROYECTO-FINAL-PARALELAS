@@ -9,7 +9,8 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
 
-from app.clients.activos import ClienteActivosFalso
+from app.clients.activos import ClienteActivos, InventarioNoDisponible
+from app.core.config import settings
 from app.repositories.telemetria import (
     RepositorioPostgres,
     RepositorioNoDisponible,
@@ -41,9 +42,9 @@ def crear_app(
     if repositorio is None:
         repositorio = RepositorioPostgres()
     app.state.servicio = ServicioTelemetria(
-    repositorio=RepositorioPostgres(),
-    activos=ClienteActivosFalso(),
-)   
+        repositorio=repositorio,
+        activos=ClienteActivos(settings.inventario_url),
+    )
     admision = BoundedSemaphore(max_solicitudes)
     app.include_router(router)
 
@@ -71,6 +72,8 @@ def crear_app(
         else:
             response = await call_next(request)
         response.headers["X-Request-Id"] = request.state.request_id
+        if ruta in {"/docs", "/openapi.yaml"}:
+            response.headers["Cache-Control"] = "no-cache"
         logger.info(
             "%s",
             json.dumps({
@@ -109,6 +112,13 @@ def crear_app(
     async def error_repositorio(request: Request, error: RepositorioNoDisponible):
         return respuesta_error(
             request, 503, "NO_DISPONIBLE", "No hay conexión con el almacenamiento.",
+        )
+
+    @app.exception_handler(InventarioNoDisponible)
+    async def error_inventario(request: Request, error: InventarioNoDisponible):
+        return respuesta_error(
+            request, 502, "DEPENDENCIA_FALLIDA", "Falló la comunicación con Inventario de Activos.",
+            detalles=[{"campo": "equipo-1", "problema": str(error)}],
         )
 
     return app

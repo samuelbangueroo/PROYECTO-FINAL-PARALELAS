@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from time import perf_counter
 
-from app.clients.activos import ClienteActivosFalso
+from app.clients.activos import Activo, CambioEstado, ClienteActivos
 from app.core.tipos import TipoActivo
 from app.repositories.telemetria import FiltrosLecturas, RepositorioTelemetria
 from app.schemas.telemetria import (
@@ -26,25 +26,62 @@ class ConsultaLecturas:
 
 
 class ServicioTelemetria:
-    def __init__(self, repositorio: RepositorioTelemetria, activos: ClienteActivosFalso) -> None:
+    def __init__(self, repositorio: RepositorioTelemetria, activos: ClienteActivos) -> None:
         self.repositorio = repositorio
         self.activos = activos
 
     def registrar(self, lote: LoteTelemetria) -> ResultadoLote:
         inicio = perf_counter()
-        self.repositorio.guardar(lote.lecturas)
-        cantidad = len(lote.lecturas)
+        inventario = self.activos.consultar([lectura.activoId for lectura in lote.lecturas])
+        validas = []
+        invalidos = set()
+        for lectura in lote.lecturas:
+            activo = inventario.get(lectura.activoId)
+            if activo is None or activo.plantaId != lectura.plantaId:
+                invalidos.add(lectura.activoId)
+            else:
+                validas.append(lectura)
+
+        self._enviar_cambios(validas, inventario)
+        if validas:
+            self.repositorio.guardar(validas)
         return ResultadoLote(
-            recibidas=cantidad,
-            procesadas=cantidad,
-            descartadas=0,
+            recibidas=len(lote.lecturas),
+            procesadas=len(validas),
+            descartadas=len(lote.lecturas) - len(validas),
+            activosInvalidos=sorted(invalidos) or None,
             metricas=MetricasProcesamiento(
                 modo="secuencial",
                 workers=1,
-                elementos=cantidad,
+                elementos=len(validas),
                 duracionMs=int((perf_counter() - inicio) * 1000),
             ),
         )
+
+    def _enviar_cambios(
+        self, lecturas: list[LecturaTelemetria], inventario: dict[str, Activo]
+    ) -> None:
+        estados = {id_activo: activo.estado for id_activo, activo in inventario.items()}
+        bloque: list[CambioEstado] = []
+        ids_bloque: set[str] = set()
+        for lectura in sorted(lecturas, key=lambda item: item.fechaHora):
+            id_activo = lectura.activoId
+            estado = lectura.estadoReportado
+            if (
+                estado is None
+                or lectura.fechaHora < inventario[id_activo].actualizadoEn
+                or estado == estados[id_activo]
+            ):
+                continue
+            if id_activo in ids_bloque or len(bloque) == 100:
+                self.activos.actualizar_estados(bloque)
+                bloque = []
+                ids_bloque.clear()
+            bloque.append(CambioEstado(id=id_activo, estado=estado, actualizadoEn=lectura.fechaHora))
+            ids_bloque.add(id_activo)
+            estados[id_activo] = estado
+        if bloque:
+            self.activos.actualizar_estados(bloque)
 
     def consultar(
         self, consulta: ConsultaLecturas, *, offset: int, limite: int

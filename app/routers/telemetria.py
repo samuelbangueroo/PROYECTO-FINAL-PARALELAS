@@ -19,7 +19,6 @@ from app.schemas.telemetria import (
     Salud,
     TipoActivo,
 )
-from app.services.telemetria import ServicioTelemetria
 
 router = APIRouter()
 contrato = Path(__file__).resolve().parents[2] / "openapi.yaml"
@@ -41,6 +40,7 @@ Servicio = Annotated[ServicioTelemetria, Depends(obtener_servicio)]
 @router.post(
     "/telemetria",
     operation_id="registrarTelemetria",
+    response_model_exclude_none=True,
     dependencies=[Depends(validar_consumidor)],
 )
 def registrar_telemetria(
