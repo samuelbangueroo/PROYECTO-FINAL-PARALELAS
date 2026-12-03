@@ -4,7 +4,9 @@
 
 El paquete [benchmarks](benchmarks/README.md) compara la ingesta secuencial y paralela
 con datos generados o lecturas importadas desde JSON. Valida los activos distintos,
-los workers efectivos y los descartes; distingue tiempo HTTP y procesamiento.
+los workers efectivos y los descartes; mide únicamente el tiempo total de la petición.
+La [comparación final](benchmarks/evidencias/benchmark-final/README.md) incluye
+resultados, gráfica, tabla y las condiciones de cada medición.
 La medición completa requiere Inventario operativo y PostgreSQL local.
 
 ## Kubernetes local · Sprint 2
@@ -14,6 +16,10 @@ despliega dos réplicas con PostgreSQL compartido y verifica la consulta a Inven
 y ambos modos de procesamiento. La [evidencia](floci/evidencia-sprint2.txt) registra la prueba.
 
 ## API de Telemetría
+
+Para crear una EC2 nueva con red, Docker, swap y despliegue automático, consultar
+la [guía de Terraform](infra/terraform/README.md). El módulo se valida sin crear
+recursos; su aplicación en AWS es un paso separado.
 
 Desde la raíz del repositorio, copia `.env.example` a `.env` si aún no existe y ejecuta
 `docker compose up --build`. Si ya tienes un `.env`, añade o actualiza

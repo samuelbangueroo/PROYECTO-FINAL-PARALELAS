@@ -1,0 +1,62 @@
+{
+  "sustitucion": "Solo las tres configuraciones de 25000; las otras doce filas permanecen exactamente iguales.",
+  "fuente_resultados_conservados": "benchmarks/evidencias/ejecucion-http-optimizada/resumen.json",
+  "fuente_25000": "benchmarks/resultados/25000-base-vacia-20261203",
+  "filas_iniciales": 0,
+  "volumen": "voltrix-25000-vacia-20261203_pgdata",
+  "sha256_procesamiento_api": "a35ef09ed19f9f90d50ead341f8637408ad159ffd386017ba04495b651c466e6",
+  "recursos": "API 512 MiB, MAX_WORKERS=4; PostgreSQL 256 MiB; 2 nucleos fisicos, 4 hilos logicos",
+  "lotes_25000": [
+    {
+      "cantidad": 25000,
+      "archivo": "datos/lote-25000.json",
+      "sha256": "8f1fa70dc335985be2d6b465aabd83baceff98f8a158e3336f0788b6406922b6",
+      "activos_distintos": 8
+    }
+  ],
+  "nota": "Base vacia al inicio del benchmark de 25000, no antes de cada peticion. Comprobaciones y calentamientos tambien insertan lecturas. Inventario real remoto; valores sinteticos y mismos activos reales. Los otros tamanos conservan sus mediciones anteriores con datos acumulados.",
+  "medicion": "Solo tiempo total de la peticion, desde el envio hasta la lectura completa de la respuesta.",
+  "muestras_medidas_publicadas": 75,
+  "repeticiones_por_configuracion": 5,
+  "calentamientos_por_configuracion": 1,
+  "host": {
+    "sistema_operativo": "Windows 11",
+    "nucleos_fisicos": 2,
+    "hilos_logicos": 4,
+    "ram_gib": 6.89
+  },
+  "fuentes": [
+    {
+      "sesion": "ejecucion-optimizada-http-20261203",
+      "tamanos": [
+        100,
+        1000,
+        5000
+      ],
+      "muestras": 45,
+      "base": "datos acumulados",
+      "incidencia": "HTTP 502 de Inventario al calentar 25000; solo se incluyen los tres tamanos completamente medidos"
+    },
+    {
+      "sesion": "ejecucion-optimizada-http-grandes-20261203",
+      "tamanos": [
+        30000
+      ],
+      "muestras": 15,
+      "base": "datos acumulados"
+    },
+    {
+      "sesion": "25000-base-vacia-20261203",
+      "tamanos": [
+        25000
+      ],
+      "muestras": 15,
+      "base": "cero lecturas al inicio, verificadas por SQL; acumula filas durante comprobaciones, calentamientos y mediciones"
+    }
+  ],
+  "sha256_fuentes_locales": {
+    "benchmarks/evidencias/ejecucion-http-25000-vacia/resumen.json": "d1d5c9d0233418c4857211375ebb1899055933ff16643f38324d646143457501",
+    "benchmarks/evidencias/ejecucion-http-25000-vacia/muestras.csv": "1a2988766db37d7939bd2f4429341d0b5c934c2aeefc70d98928b4843711a269"
+  },
+  "valores_conservados": "Las doce filas de 100, 1000, 5000 y 30000 son identicas a las publicadas previamente. Solo se sustituyeron las tres filas de 25000."
+}

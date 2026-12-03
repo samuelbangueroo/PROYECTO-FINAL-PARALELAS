@@ -12,3 +12,4 @@ docs/
 docker-compose.yml
 Dockerfile
 .dockerignore
+infra/

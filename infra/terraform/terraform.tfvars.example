@@ -1,0 +1,16 @@
+aws_region    = "us-east-2"
+project_name  = "voltrix-telemetria-demo"
+instance_type = "t3.micro"
+ami_id        = "ami-09cdee81def788c75" # Ubuntu 24.04.5 LTS, EC2 actual en us-east-2.
+
+# Imagen ya publicada; reemplazar por el SHA de la versión que se desea reproducir.
+api_image      = "ghcr.io/samuelbangueroo/proyecto-final-paralelas:b6509e446b8bd21f2bbab4d224bd54170d68afdb"
+inventario_url = "http://inventario-voltrix.duckdns.org:7060"
+
+# Solo la API es pública; administración por SSM por defecto.
+api_allowed_cidrs = ["0.0.0.0/0"]
+ssh_allowed_cidrs = []
+
+# Para habilitar SSH: llave existente en la región e IP pública del administrador.
+# key_pair_name     = "voltrix-telemetria-llave"
+# ssh_allowed_cidrs = ["203.0.113.10/32"]
