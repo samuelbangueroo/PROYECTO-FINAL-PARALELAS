@@ -85,6 +85,7 @@ class ResultadoLote(BaseModel):
     recibidas: int = Field(ge=0)
     procesadas: int = Field(ge=0)
     descartadas: int = Field(ge=0)
+    activosInvalidos: list[Identificador] | None = None
     metricas: MetricasProcesamiento
 
 
