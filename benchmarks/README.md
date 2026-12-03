@@ -1,5 +1,9 @@
 # Benchmark local · Procesamiento secuencial y paralelo
 
+El benchmark mide únicamente el tiempo total de la petición, desde el envío del
+lote hasta la lectura completa de la respuesta. Los resúmenes, el informe y la
+gráfica comparan esta duración entre secuencial y paralelo; no comparan tiempos internos.
+
 La API ya implementa ambas versiones con la misma función de procesamiento:
 secuencial en el hilo de la petición y paralelo con un pool persistente de procesos.
 El script principal solo
@@ -38,7 +42,8 @@ Hay dos fuentes de carga, declaradas en el plan y en el informe:
 
 Una medición sin simulaciones requiere API, PostgreSQL e Inventario reales.
 Una medición además sin lecturas sintéticas requiere una exportación real.
-Los planes anteriores deben prepararse otra vez: cambió el tramo de `duracionMs`.
+Los resultados históricos conservan sus columnas originales; las nuevas ejecuciones
+solo resumen el tiempo total de la petición.
 
 ## Importar lecturas existentes sin generar datos
 
@@ -93,7 +98,7 @@ Las lecturas no incluyen estadoReportado para no modificar estados de Inventario
 - POST /telemetria?modo=paralelo&workers=2 debe ejecutar realmente el paralelo.
 - La respuesta mantiene los conteos y el objeto metricas del contrato.
 - modo y workers reportan lo ejecutado, no solo lo solicitado.
-- duracionMs mide agrupar, particionar, procesar y reunir en ambos modos.
+- El benchmark valida modo, workers, elementos y conteos de la respuesta.
 - Las pruebas de la API verifican el contenido persistido y los efectos, además
   de los conteos. El benchmark HTTP no puede demostrar por sí solo esos aspectos.
 
@@ -159,8 +164,8 @@ Conserva respuestas parciales pero no genera una tabla comparativa completa.
 No reintenta automáticamente los POST: podrían haberse guardado antes del error.
 
 Después realiza un calentamiento y cinco rondas medidas por configuración.
-Las peticiones van una a una; se mide el procesamiento de cada lote dentro de la
-API, no un ensayo de muchas peticiones simultáneas.
+Las peticiones van una a una; se mide cuánto tarda cada petición completa,
+desde el envío hasta recibir la respuesta. No es un ensayo de clientes simultáneos.
 
 ## 5. Evidencias e informe
 
@@ -178,13 +183,14 @@ En la carpeta del plan se generan:
 | informe.md | Borrador de informe con resultados y límites |
 | comparacion.png | Gráfica opcional |
 
-Tiempo HTTP incluye envío, Inventario, procesamiento, guardado y lectura de respuesta.
-`duracionMs` mide únicamente agrupar, particionar, procesar y reunir; excluye
-Inventario y PostgreSQL. Es tiempo de pared de la etapa, no tiempo puro de CPU.
-Los CSV usan `procesamiento_ms`, `procesamiento_mediana_ms` y `speedup_procesamiento`
-para distinguirlo del tiempo HTTP de extremo a extremo.
+El tiempo total de la petición incluye envío, validación, Inventario, procesamiento,
+guardado y lectura de respuesta. En los archivos se conserva el prefijo `http_`:
+`http_ms` por muestra, `http_mediana_ms`, `http_promedio_ms`, `http_desviacion_ms`,
+`http_p95_ms` y `speedup_http` en el resumen. La gráfica tiene un solo panel.
+Las respuestas originales se conservan completas como evidencia en `respuestas.jsonl`;
+si incluyen `duracionMs`, el benchmark no lo usa para calcular resultados.
 Speedup = mediana secuencial / mediana paralela. Si es menor que 1, la versión
-paralela fue más lenta y debe reportarse así. Un tiempo de procesamiento igual a cero
+paralela fue más lenta y debe reportarse así. Un tiempo total igual a cero
 no permite calcular su speedup.
 
 Para generar la gráfica de una ejecución completada:

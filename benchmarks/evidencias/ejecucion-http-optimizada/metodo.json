@@ -1,0 +1,60 @@
+{
+  "api_commit": "ec17017",
+  "fuentes": [
+    {
+      "carpeta": "ejecucion-optimizada-http-20261203",
+      "estado": {
+        "estado": "PENDIENTE",
+        "motivo": "HTTP 502 de Inventario durante el calentamiento de 25000; se conservaron los tamanos completamente medidos."
+      },
+      "lotes_incluidos": [
+        {
+          "cantidad": 100,
+          "archivo": "datos/lote-100.json",
+          "sha256": "0b11cf41df70e8906136ed3c21dfc01a32955f31a1a8060d8ab04eb5dae1e0d8",
+          "activos_distintos": 8
+        },
+        {
+          "cantidad": 1000,
+          "archivo": "datos/lote-1000.json",
+          "sha256": "71855e0f57438a01c545d63990f74d79dc25aa89845e44a2170938f2ee1a1522",
+          "activos_distintos": 8
+        },
+        {
+          "cantidad": 5000,
+          "archivo": "datos/lote-5000.json",
+          "sha256": "50b2b481c5f5024a156fc75e2885494bd54c7112999ec729c920ad6b99e6e0ab",
+          "activos_distintos": 8
+        }
+      ]
+    },
+    {
+      "carpeta": "ejecucion-optimizada-http-grandes-20261203",
+      "estado": {
+        "estado": "COMPLETADO"
+      },
+      "lotes_incluidos": [
+        {
+          "cantidad": 25000,
+          "archivo": "datos/lote-25000.json",
+          "sha256": "8f1fa70dc335985be2d6b465aabd83baceff98f8a158e3336f0788b6406922b6",
+          "activos_distintos": 8
+        },
+        {
+          "cantidad": 30000,
+          "archivo": "datos/lote-30000.json",
+          "sha256": "72a25f71614d4222ebcc19cfa4659c9ca53f82abd022728a7a7c4e52fc84ba56",
+          "activos_distintos": 8
+        }
+      ]
+    }
+  ],
+  "muestras_medidas": 75,
+  "repeticiones": 5,
+  "calentamientos_por_configuracion": 1,
+  "nota": "Dos sesiones: la primera se interrumpio por HTTP 502 de Inventario antes de medir 25000; la segunda completo 25000 y 30000. Base con datos acumulados, sin limpieza. API 512 MiB y MAX_WORKERS=4; PostgreSQL 256 MiB; Inventario real remoto. Lecturas sinteticas, ocho activos reales, sin estadoReportado.",
+  "memoria_observada": {
+    "api": "228.4 MiB / 512 MiB",
+    "postgresql": "141.8 MiB / 256 MiB"
+  }
+}

@@ -154,6 +154,7 @@ class BenchmarkTest(unittest.TestCase):
             muestras = list(csv.DictReader(file))
         self.assertEqual(len(muestras), 12)  # 2 tamaños, 3 modos/workers, 2 rondas.
         self.assertEqual({m["fase"] for m in muestras}, {"medicion"})
+        self.assertTrue(all("procesamiento_ms" not in m for m in muestras))
         self.assertEqual(len(requests), 21)  # 3 comprobaciones + 6 calentamientos + 12 medidas.
         for cantidad in (4, 8):
             payloads = {datos for _, _, n, datos in requests if n == cantidad}
@@ -162,7 +163,12 @@ class BenchmarkTest(unittest.TestCase):
         self.assertEqual(len(resumen), 6)
         for fila in resumen:
             self.assertEqual(fila["repeticiones"], 2)
-            self.assertEqual(fila["speedup_procesamiento"], 1 if fila["modo"] == "secuencial" else 2)
+            self.assertNotIn("procesamiento_mediana_ms", fila)
+            self.assertNotIn("speedup_procesamiento", fila)
+            self.assertGreater(fila["http_mediana_ms"], 0)
+        informe = (self.folder / "informe.md").read_text(encoding="utf-8")
+        self.assertIn("Tiempo total de la petición mediana ms", informe)
+        self.assertNotIn("Procesamiento mediana", informe)
         with api_simulada() as (url, requests):
             self.assertEqual(self.ejecutar(url), 2)
             self.assertEqual(requests, [])  # No mezclar una segunda ejecución.
@@ -188,20 +194,26 @@ class BenchmarkTest(unittest.TestCase):
             "metricas": {"modo": "paralelo", "workers": 2, "elementos": 2, "duracionMs": 5},
         }
         for campo, valor in (
-            ("duracionMs", float("nan")), ("duracionMs", -1),
-            ("duracionMs", True), ("workers", 1), ("elementos", 1),
+            ("workers", 1), ("elementos", 1),
         ):
             resultado = json.loads(json.dumps(correcto))
             resultado["metricas"][campo] = valor
             with self.subTest(campo=campo, valor=valor), self.assertRaises(bench.BenchmarkPendiente):
                 bench.validar_resultado(resultado, 2, "paralelo", 2)
 
-    def test_duracion_cero_no_inventa_speedup(self):
+    def test_tiempo_total_cero_no_inventa_speedup(self):
         muestras = [{
             "fase": "medicion", "cantidad": 2, "modo_solicitado": modo,
-            "workers_solicitados": workers, "http_ms": 1, "procesamiento_ms": 0,
+            "workers_solicitados": workers, "http_ms": 0,
         } for modo, workers in (("secuencial", 1), ("paralelo", 2))]
-        self.assertTrue(all(f["speedup_procesamiento"] is None for f in bench.resumir(muestras)))
+        self.assertTrue(all(f["speedup_http"] is None for f in bench.resumir(muestras)))
+
+    def test_validacion_no_depende_de_la_duracion_interna(self):
+        resultado = {
+            "recibidas": 2, "procesadas": 2, "descartadas": 0,
+            "metricas": {"modo": "paralelo", "workers": 2, "elementos": 2},
+        }
+        bench.validar_resultado(resultado, 2, "paralelo", 2)
 
     def test_grafica_rechaza_estado_pendiente(self):
         self.preparar()

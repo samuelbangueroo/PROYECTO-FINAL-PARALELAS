@@ -1,0 +1,25 @@
+{
+  "alcance": "Etapa real ServicioTelemetria.procesar, incluye preparacion y transporte; excluye HTTP, Inventario y PostgreSQL",
+  "harness": "Imports de modelos y servicios solo en el proceso principal; workers cargan solo el modulo puro",
+  "orden": "configuraciones alternadas con semilla 2026",
+  "repeticiones_por_configuracion": 21,
+  "total_muestras": 378,
+  "equivalencia_comprobada": true,
+  "datos": "Carga sintetica con 8 activos, semilla 2026; prefijos de 5000 y 25000 del lote de 30000; fechas UTC crecientes, sin estadoReportado",
+  "sha256_lote_30000": "72a25f71614d4222ebcc19cfa4659c9ca53f82abd022728a7a7c4e52fc84ba56",
+  "baseline_commit": "14372c48bf9e72b4ac2f747ee4b803f18467e5de",
+  "baseline_equivalente_develop": "90a8ff6 (sin diferencias en app respecto a baseline)",
+  "sha256_codigo_nuevo": {
+    "app/services/procesamiento.py": "a35ef09ed19f9f90d50ead341f8637408ad159ffd386017ba04495b651c466e6",
+    "app/services/telemetria.py": "08de306f99c7849c40d4163c42dc42ece5243af8379b6de9fa1cc6584ee17358"
+  },
+  "host": "Intel Core i3-2100; 2 nucleos fisicos, 4 hilos; Windows 11; 6.89 GiB RAM",
+  "docker": "Linux, Python 3.13.18, 4 CPUs logicas disponibles; limite de 768 MiB para el comparador con ambos pools",
+  "pruebas": "43 pruebas pytest correctas; 2 contratos import-linter conservados",
+  "limites": [
+    "No es el tiempo total de una peticion HTTP; Inventario y PostgreSQL no se llaman.",
+    "Se alternan las configuraciones; las diferencias entre medianas secuenciales antes/despues reflejan variacion del entorno.",
+    "Resultados medidos en este equipo y esta carga; no garantizan aceleracion para todos los lotes o equipos.",
+    "Los resultados historicos publicados se conservan sin sustituirlos por estas mediciones."
+  ]
+}

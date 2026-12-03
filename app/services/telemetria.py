@@ -101,19 +101,17 @@ class ServicioTelemetria:
           ``min(pedidos o el valor por defecto, cantidad de activos, tope)``.
         """
         inicio = perf_counter()
-        grupos = Particionador.agrupar(
-            (l.activoId, (i, l.fechaHora, l.valor, l.estadoReportado))
-            for i, l in enumerate(validas)
-        )
-        if not grupos:
+        if not validas:
             # Nada válido que procesar: no se lanza el pool. El contrato exige workers >= 1.
             resumenes, usados = [], 1
         elif modo == "secuencial":
+            grupos = Particionador.agrupar(
+                (l.activoId, (i, l.fechaHora, l.valor, l.estadoReportado))
+                for i, l in enumerate(validas)
+            )
             resumenes, usados = self.secuencial.procesar(grupos), ProcesadorSecuencial.workers
         else:
-            n = self.pool.workers_efectivos(workers, len(grupos))
-            particiones = Particionador.repartir(grupos, n)
-            resumenes, usados = self.pool.procesar(particiones), len(particiones)
+            resumenes, usados = self.pool.procesar_lecturas(validas, workers)
         return Procesamiento(
             modo=modo,
             workers=usados,
