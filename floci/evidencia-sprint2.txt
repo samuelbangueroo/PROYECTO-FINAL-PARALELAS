@@ -1,0 +1,22 @@
+Prueba Floci UTC: 2026-12-03T07:56:42.2611848Z
+deployment "telemetria" successfully rolled out
+NAME         READY   UP-TO-DATE   AVAILABLE   AGE
+telemetria   2/2     2            2           17s
+NAME                         READY   STATUS    RESTARTS   AGE   IP          NODE                               NOMINATED NODE   READINESS GATES
+telemetria-66c468f9b-kx5sj   1/1     Running   0          18s   10.42.0.6   i-9663a91700353cf39.ec2.internal   <none>           <none>
+telemetria-66c468f9b-nkdjf   1/1     Running   0          18s   10.42.0.7   i-9663a91700353cf39.ec2.internal   <none>           <none>
+NAME       STATUS   VOLUME             CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+postgres   Bound    voltrix-postgres   1Gi        RWO                           <unset>                 83s
+NAME               ADDRESSTYPE   PORTS   ENDPOINTS             AGE
+telemetria-h4pcw   IPv4          8080    10.42.0.7,10.42.0.6   20s
+Imagen: docker.io/library/telemetria-api:40b8c776ba02ccb6aca7ddc14354807962cbf5de
+Inventario: http://inventario-voltrix.duckdns.org:7060
+GET /health en telemetria-66c468f9b-kx5sj: {"status":200,"requestId":"8cf0e7e6-583a-4f0e-bac3-8073fbf28b74","body":{"estado":"disponible","baseDatos":"ok","tiempoActivoSeg":12}}
+GET /health en telemetria-66c468f9b-nkdjf: {"status":200,"requestId":"e83f3775-06d8-40fb-8512-868a37f1d8dd","body":{"estado":"disponible","baseDatos":"ok","tiempoActivoSeg":13}}
+GET /health por el Service: {"status":200,"requestId":"11b20a3a-449f-49ab-8143-49a8d7cd41b4","body":{"estado":"disponible","baseDatos":"ok","tiempoActivoSeg":14}}
+POST /activos/consulta desde telemetria-66c468f9b-kx5sj: {"status":200,"requestId":"49501a7c-c04a-4b41-869e-64bee0760172","body":{"encontrados":[{"id":"PL-001-BB-01","plantaId":"PL-001","tipo":"banco_baterias","estado":"operativo","capacidadNominalKw":30,"fechaInstalacion":"2025-03-14","actualizadoEn":"2026-11-19T13:00:00Z"},{"id":"PL-001-PS-01","plantaId":"PL-001","tipo":"panel_solar","estado":"en_mantenimiento","capacidadNominalKw":0.55,"fechaInstalacion":"2025-03-14","actualizadoEn":"2026-12-03T04:32:32Z"},{"id":"PL-002-TB-01","plantaId":"PL-002","tipo":"turbina","estado":"en_mantenimiento","capacidadNominalKw":50,"fechaInstalacion":"2024-08-02","actualizadoEn":"2026-11-19T14:00:00Z"}],"desconocidos":["PL-999-PS-01"]}}
+POST /telemetria?modo=secuencial&workers=1 en telemetria-66c468f9b-kx5sj: {"status":200,"requestId":"8391ee91-99b4-4116-949b-45a87c1d6a38","body":{"recibidas":4,"procesadas":2,"descartadas":2,"activosInvalidos":["PL-002-TB-01","PL-999-PS-01"],"metricas":{"modo":"secuencial","workers":1,"elementos":2,"duracionMs":0}}}
+GET /telemetria/PL-001 (secuencial) en telemetria-66c468f9b-nkdjf: {"status":200,"requestId":"32c64024-0e20-4e4c-a589-a7e62e240e48","body":[{"plantaId":"PL-001","activoId":"PL-001-BB-01","fechaHora":"2026-12-03T07:56:53.195208Z","metrica":"floci-prueba-a55de21b79684e0e94e8561590d3697e-secuencial","valor":250.0,"unidad":"W"},{"plantaId":"PL-001","activoId":"PL-001-PS-01","fechaHora":"2026-12-03T07:56:53.195208Z","metrica":"floci-prueba-a55de21b79684e0e94e8561590d3697e-secuencial","valor":275.0,"unidad":"W"}]}
+POST /telemetria?modo=paralelo&workers=2 en telemetria-66c468f9b-nkdjf: {"status":200,"requestId":"35d16729-51bf-4adb-8c78-77dfbe9dacde","body":{"recibidas":4,"procesadas":2,"descartadas":2,"activosInvalidos":["PL-002-TB-01","PL-999-PS-01"],"metricas":{"modo":"paralelo","workers":2,"elementos":2,"duracionMs":965}}}
+GET /telemetria/PL-001 (paralelo) en telemetria-66c468f9b-kx5sj: {"status":200,"requestId":"af7867d0-444b-4017-8d07-3ac4a4a82f8d","body":[{"plantaId":"PL-001","activoId":"PL-001-BB-01","fechaHora":"2026-12-03T07:56:53.195208Z","metrica":"floci-prueba-a55de21b79684e0e94e8561590d3697e-paralelo","valor":250.0,"unidad":"W"},{"plantaId":"PL-001","activoId":"PL-001-PS-01","fechaHora":"2026-12-03T07:56:53.195208Z","metrica":"floci-prueba-a55de21b79684e0e94e8561590d3697e-paralelo","valor":275.0,"unidad":"W"}]}
+OK: dos replicas listas, consulta HTTP a Inventario, secuencial con 1 worker, paralelo con 2 y lecturas recuperadas desde el otro pod.
