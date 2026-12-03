@@ -58,6 +58,16 @@ en una transacción.
 - `duracionMs` mide solo particionar, procesar y reunir. No incluye leer la
   petición, Inventario ni el guardado. `elementos` son las lecturas válidas procesadas.
 
+El modo paralelo prepara los grupos en una sola pasada y transporta las fechas UTC
+como claves binarias cronológicas; otras zonas fijas usan enteros de microsegundos.
+Esto evita serializar un objeto de zona horaria por lectura. Los workers ejecutan la misma función de estadísticas y
+cambios que la versión secuencial. Las fechas de los cambios se restituyen desde
+las lecturas originales, conservando su zona y precisión. Para fechas sin zona
+o con zonas dependientes de la fecha se conserva el transporte original.
+El tiempo de preparación y transporte sigue incluido en `duracionMs`.
+La [comparación antes/después](benchmarks/evidencias/optimizacion-paralelo/README.md)
+conserva las mediciones de esta optimización y sus límites.
+
 Pruebas y reglas de capas (dependencias de desarrollo):
 
 ```bash

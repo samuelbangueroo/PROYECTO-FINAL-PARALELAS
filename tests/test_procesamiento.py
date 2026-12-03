@@ -2,7 +2,9 @@
 
 import os
 import random
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 
@@ -140,6 +142,80 @@ def test_colapsa_rachas_y_calcula_estadisticas():
         (4, "operativo"), (2, "en_mantenimiento"), (0, "operativo"),
     ]
     assert (r["cantidad"], r["minimo"], r["maximo"], r["media"]) == (5, 1.0, 10.0, 4.0)
+
+
+@pytest.mark.parametrize("workers", [2, 4])
+def test_transporte_compacto_conserva_microsegundos_zonas_y_fechas_extremas(pool, workers):
+    fechas = [
+        "9999-12-31T23:59:59.999999-23:59",
+        "2026-11-19T11:00:00.000002Z",
+        "0001-01-01T00:00:00.000001+23:59",
+        "2026-11-19T12:00:00.000001+01:00",
+        "2026-11-19T11:00:00.000001Z",
+    ]
+    datos = [
+        {**lectura(a, 0, float(i), estado=ESTADOS[i % len(ESTADOS)]), "fechaHora": fecha}
+        for a in ("A", "B", "C", "D") for i, fecha in enumerate(fechas)
+    ]
+    lote = LoteTelemetria(lecturas=datos)
+    s = servicio(pool, {})
+    esperado = s.procesar(lote.lecturas, "secuencial", 1)
+    obtenido = s.procesar(lote.lecturas, "paralelo", workers)
+    assert obtenido.resumenes == esperado.resumenes
+    assert obtenido.workers == workers
+    for resumen in obtenido.resumenes:
+        for cambio in resumen["cambios"]:
+            original = lote.lecturas[cambio["indice"]].fechaHora
+            assert cambio["fechaHora"].isoformat() == original.isoformat()
+
+
+def test_pool_conserva_el_camino_original_para_fechas_sin_zona(pool):
+    lecturas = [
+        SimpleNamespace(activoId=a, fechaHora=datetime(2026, 1, 1, 0, minuto),
+                        valor=float(minuto), estadoReportado="operativo")
+        for a in ("A", "B") for minuto in (3, 1, 2)
+    ]
+    grupos = Particionador.agrupar(
+        (l.activoId, (i, l.fechaHora, l.valor, l.estadoReportado))
+        for i, l in enumerate(lecturas)
+    )
+    esperado = procesar_particion(grupos)
+    obtenido, usados = pool.procesar_lecturas(lecturas, 2)
+    assert obtenido == esperado
+    assert usados == 2
+
+
+def test_claves_utc_conservan_orden_extremos_precision_y_fechas_originales(pool):
+    fechas = [
+        "9999-12-31T23:59:59.999999Z", "0001-01-01T00:00:00.000001Z",
+        "2026-11-19T10:00:00.000002Z", "2026-11-19T10:00:00.000001Z",
+        "2026-11-19T10:00:00.000001Z",
+    ]
+    lote = LoteTelemetria(lecturas=[
+        {**lectura(a, 0, float(i), estado=ESTADOS[i % 3]), "fechaHora": fecha}
+        for a in ("A", "B") for i, fecha in enumerate(fechas)
+    ])
+    grupos = pool._agrupar_fechas_utc(lote.lecturas)
+    assert grupos is not None
+    assert all(isinstance(l[1], bytes) for _, ls in grupos for l in ls)
+    s = servicio(pool, {})
+    esperado = s.procesar(lote.lecturas, "secuencial", 1).resumenes
+    obtenido = s.procesar(lote.lecturas, "paralelo", 2).resumenes
+    assert obtenido == esperado
+    for resumen in obtenido:
+        for cambio in resumen["cambios"]:
+            assert cambio["fechaHora"] is lote.lecturas[cambio["indice"]].fechaHora
+
+
+def test_peticiones_paralelas_concurrentes_conservan_sus_propias_fechas(pool):
+    lotes = [lote_mixto(n=500, semilla=i)[0] for i in range(4)]
+    s = servicio(pool, {})
+    esperados = [s.procesar(lote.lecturas, "secuencial", 1).resumenes for lote in lotes]
+    with ThreadPoolExecutor(max_workers=4) as clientes:
+        obtenidos = list(clientes.map(
+            lambda lote: s.procesar(lote.lecturas, "paralelo", 2).resumenes, lotes
+        ))
+    assert obtenidos == esperados
 
 
 # ------------------------------------------------------------ particionador ----
