@@ -118,6 +118,8 @@ paths:
           $ref: '#/components/responses/SolicitudInvalida'
         '429':
           $ref: '#/components/responses/Sobrecarga'
+        '502':
+          $ref: '#/components/responses/DependenciaFallida'
         '503':
           $ref: '#/components/responses/NoDisponible'
 

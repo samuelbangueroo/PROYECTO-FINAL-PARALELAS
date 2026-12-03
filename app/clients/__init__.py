@@ -1,1 +1,1 @@
-from app.clients.activos import ClienteActivosFalso
+from app.clients.activos import ClienteActivos

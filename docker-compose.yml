@@ -45,6 +45,7 @@ services:
     mem_limit: 256m
     environment:
       <<: *db-url
+      INVENTARIO_URL: ${INVENTARIO_URL:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
