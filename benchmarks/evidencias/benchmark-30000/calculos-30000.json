@@ -1,0 +1,36 @@
+{
+  "formulas": {
+    "speedup": "mediana secuencial / mediana de la configuracion",
+    "variacion_tiempo_total_porcentaje": "(mediana configuracion / mediana secuencial - 1) * 100"
+  },
+  "sha256_lote_reproducido": "72a25f71614d4222ebcc19cfa4659c9ca53f82abd022728a7a7c4e52fc84ba56",
+  "resultados": [
+    {
+      "modo": "paralelo",
+      "workers": 2,
+      "mediana_total_ms": 10214.075900032185,
+      "mediana_procesamiento_ms": 553.0,
+      "speedup_total": 0.7344269000320671,
+      "speedup_procesamiento": 0.2423146473779385,
+      "variacion_tiempo_total_porcentaje": 36.160589972444804
+    },
+    {
+      "modo": "paralelo",
+      "workers": 4,
+      "mediana_total_ms": 9843.307700008154,
+      "mediana_procesamiento_ms": 265.0,
+      "speedup_total": 0.7620905826144874,
+      "speedup_procesamiento": 0.5056603773584906,
+      "variacion_tiempo_total_porcentaje": 31.21799728443331
+    },
+    {
+      "modo": "secuencial",
+      "workers": 1,
+      "mediana_total_ms": 7501.492099952884,
+      "mediana_procesamiento_ms": 134.0,
+      "speedup_total": 1.0,
+      "speedup_procesamiento": 1.0,
+      "variacion_tiempo_total_porcentaje": 0.0
+    }
+  ]
+}

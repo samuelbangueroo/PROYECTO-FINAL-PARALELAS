@@ -1,0 +1,41 @@
+[
+  {
+    "cantidad": 30000,
+    "modo": "paralelo",
+    "workers": 2,
+    "repeticiones": 5,
+    "http_mediana_ms": 10214.075900032185,
+    "http_promedio_ms": 12286.20729999384,
+    "http_desviacion_ms": 3950.6404912040243,
+    "http_p95_ms": 18310.32009999035,
+    "procesamiento_mediana_ms": 553.0,
+    "speedup_http": 0.7344269000320671,
+    "speedup_procesamiento": 0.2423146473779385
+  },
+  {
+    "cantidad": 30000,
+    "modo": "paralelo",
+    "workers": 4,
+    "repeticiones": 5,
+    "http_mediana_ms": 9843.307700008154,
+    "http_promedio_ms": 11361.495020007715,
+    "http_desviacion_ms": 4768.8615767593965,
+    "http_p95_ms": 18277.108500013128,
+    "procesamiento_mediana_ms": 265.0,
+    "speedup_http": 0.7620905826144874,
+    "speedup_procesamiento": 0.5056603773584906
+  },
+  {
+    "cantidad": 30000,
+    "modo": "secuencial",
+    "workers": 1,
+    "repeticiones": 5,
+    "http_mediana_ms": 7501.492099952884,
+    "http_promedio_ms": 9723.610279976856,
+    "http_desviacion_ms": 4426.329698464842,
+    "http_p95_ms": 17525.797399983276,
+    "procesamiento_mediana_ms": 134.0,
+    "speedup_http": 1.0,
+    "speedup_procesamiento": 1.0
+  }
+]
