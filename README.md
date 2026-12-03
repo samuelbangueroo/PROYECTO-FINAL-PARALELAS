@@ -7,7 +7,13 @@ con datos generados o lecturas importadas desde JSON. Valida los activos distint
 los workers efectivos y los descartes; distingue tiempo HTTP y procesamiento.
 La medición completa requiere Inventario operativo y PostgreSQL local.
 
-## API de Telemetría · Avance 1
+## Kubernetes local · Sprint 2
+
+La [guía de Floci](floci/README-floci.md#6-sprint-2--dos-réplicas-de-telemetría-con-inventario)
+despliega dos réplicas con PostgreSQL compartido y verifica la consulta a Inventario
+y ambos modos de procesamiento. La [evidencia](floci/evidencia-sprint2.txt) registra la prueba.
+
+## API de Telemetría
 
 Desde la raíz del repositorio, copia `.env.example` a `.env` si aún no existe y ejecuta
 `docker compose up --build`. Si ya tienes un `.env`, añade o actualiza
@@ -21,18 +27,16 @@ curl -i http://localhost:8080/health
 curl -i -X POST http://localhost:8080/telemetria \
   -H 'Content-Type: application/json' \
   -d '{"lecturas":[
-    {"plantaId":"PL-001","activoId":"PL-001-PS-07","fechaHora":"2026-11-19T15:30:00Z","metrica":"potencia","valor":250,"unidad":"W"},
+    {"plantaId":"PL-001","activoId":"PL-001-PS-01","fechaHora":"2026-11-19T15:30:00Z","metrica":"potencia","valor":250,"unidad":"W"},
     {"plantaId":"PL-001","activoId":"PL-002-TB-01","fechaHora":"2026-11-19T15:30:00Z","metrica":"potencia","valor":250,"unidad":"W"},
     {"plantaId":"PL-001","activoId":"PL-999-PS-01","fechaHora":"2026-11-19T15:30:00Z","metrica":"potencia","valor":250,"unidad":"W"}
   ]}'
 curl -i 'http://localhost:8080/telemetria/PL-001?desde=2026-11-19T00:00:00Z&metrica=potencia&limit=10'
 ```
 
-El Inventario del primer avance está en modo demo. Su consulta por lotes
-acepta el cuerpo de ejemplo de su OpenAPI. El lote anterior envía esos
-tres IDs y debe devolver una lectura procesada y dos descartadas, una
-por planta incorrecta y otra por activo desconocido. Para procesar lotes
-arbitrarios se necesita que el Equipo 1 habilite la consulta general.
+El Inventario publicado acepta consultas por lotes con IDs del catálogo.
+El ejemplo envía tres IDs y debe devolver una lectura procesada y dos
+descartadas, una por planta incorrecta y otra por activo desconocido.
 
 La ingesta consulta Inventario para validar los activos y sus plantas.
 Persiste las lecturas válidas en PostgreSQL, reporta los descartes y, si
@@ -41,7 +45,7 @@ Las actualizaciones de Inventario se solicitan antes de guardar el lote local.
 Si Inventario falla, la API devuelve `502`; los cambios ya aplicados en
 Inventario pueden haberse conservado.
 
-### Procesamiento secuencial y paralelo (Avance 3)
+### Procesamiento secuencial y paralelo
 
 `POST /telemetria?modo=secuencial|paralelo&workers=1..64` (por defecto `paralelo`).
 Las lecturas válidas se agrupan por activo y se reparten en particiones
@@ -61,7 +65,7 @@ en una transacción.
 Pruebas y reglas de capas (dependencias de desarrollo):
 
 ```bash
-uv run pytest
+uv run python -m pytest
 uv run lint-imports
 ```
 
