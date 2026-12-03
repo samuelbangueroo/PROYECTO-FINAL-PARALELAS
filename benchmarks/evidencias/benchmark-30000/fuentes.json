@@ -1,0 +1,13 @@
+{
+  "fuentes": [
+    {
+      "ejecucion": "ejecucion-20261202-234751",
+      "sha256_resumen": "31eed8cc27d92bbbc1c1483af14819153f9433094921763e70e64db56109ab9c"
+    },
+    {
+      "ejecucion": "lote-30000-20261203",
+      "sha256_resumen": "ccd819b32606809a19cdef62be72bc7aa83120c7b0f163703dbacec16a0803b8"
+    }
+  ],
+  "nota": "30.000 se midio despues, con datos acumulados. Los otros tamanos son de la ejecucion anterior. 15.000 se excluye de esta comparacion."
+}

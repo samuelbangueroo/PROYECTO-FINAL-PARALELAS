@@ -37,7 +37,7 @@ def main(argv=None):
         ax.set(title=titulo, xlabel="Lecturas por lote", ylabel="Mediana (ms)")
         ax.grid(alpha=0.25)
         ax.legend()
-    fig.suptitle("Telemetría: comparación secuencial y paralela")
+    fig.suptitle("Benchmark de Telemetría")
     fig.tight_layout()
     fig.savefig(args.carpeta / "comparacion.png", dpi=180)
     plt.close(fig)

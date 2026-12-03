@@ -5,6 +5,11 @@ secuencial en el hilo de la petición y paralelo con un pool persistente de proc
 El script principal solo
 usa la biblioteca estándar de Python; usa Python 3.13 o superior, como el proyecto.
 
+La [comparación publicada con 30.000 lecturas](evidencias/benchmark-30000/README.md)
+incluye la gráfica, las mediciones, los cálculos de speedup y su procedencia.
+Se excluye el lote de 15.000 de esa gráfica. El lote de 30.000 se midió en una
+ejecución posterior, con datos acumulados; esa diferencia queda documentada.
+
 ## Estado de la integración
 
 Actualizado para `84421b5` (PR #19; procesamiento integrado por vzamudio en PR #18).
