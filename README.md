@@ -1,5 +1,12 @@
 # PROYECTO-FINAL-PARALELAS
 
+## Benchmark local · Avance 2
+
+El paquete [benchmarks](benchmarks/README.md) compara la ingesta secuencial y paralela
+con datos generados o lecturas importadas desde JSON. Valida los activos distintos,
+los workers efectivos y los descartes; distingue tiempo HTTP y procesamiento.
+La medición completa requiere Inventario operativo y PostgreSQL local.
+
 ## API de Telemetría · Avance 1
 
 Desde la raíz del repositorio, copia `.env.example` a `.env` si aún no existe y ejecuta
