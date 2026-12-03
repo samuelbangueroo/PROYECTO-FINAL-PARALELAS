@@ -108,3 +108,85 @@ docker compose -f .\floci\compose.yml down
 ```
 
 Vuelve al paso 2 y sigue hasta obtener `ACTIVE` y `Ready` otra vez. Puedes reutilizar las imágenes descargadas para acelerar el ensayo. El despliegue de Telemetría en EC2 se administra aparte.
+
+## 6. Sprint 2 · Dos réplicas de Telemetría con Inventario
+
+En esta prueba intervienen dos APIs. **Telemetría** corre con dos pods en el clúster local de Floci y ambos usan el mismo **PostgreSQL local**. Telemetría llama por HTTP a **Inventario de Activos** (Equipo 1) para comprobar los activos del lote. PostgreSQL es el almacenamiento. Los demás servicios del proyecto quedan fuera de esta prueba.
+
+Para probar con el proveedor real usamos la URL de Inventario que publicó el Equipo 1. Con esa URL necesitas conexión a su servidor desde los pods. Para un ensayo completamente local, levanta la API de Inventario según las instrucciones de su equipo y pasa una URL accesible desde los pods, por ejemplo el DNS de su `Service` si está desplegada en el clúster. Usa los IDs de prueba que existan en ese entorno. Dentro de un pod, `localhost` apunta al propio pod.
+
+### 6.1. Iniciar el clúster de la prueba
+
+Abre Docker Desktop con contenedores Linux y ejecuta lo siguiente desde la raíz del repo en PowerShell. La guía usa `voltrix-sprint2` para poder conservar la instalación y la evidencia de `voltrix-eks` del sprint anterior.
+
+```powershell
+docker compose -f .\floci\compose.yml up -d
+$floci = 'http://127.0.0.1:4566'
+$cluster = 'voltrix-sprint2'
+Invoke-RestMethod "$floci/_floci/health"
+
+if ($cluster -notin (Invoke-RestMethod "$floci/clusters").clusters) {
+    $solicitud = @{
+        name = $cluster
+        roleArn = 'arn:aws:iam::000000000000:role/eks-role'
+        resourcesVpcConfig = @{ subnetIds = @(); securityGroupIds = @() }
+    } | ConvertTo-Json
+    Invoke-RestMethod "$floci/clusters" -Method Post -ContentType 'application/json' -Body $solicitud
+}
+```
+
+Cuando Floci reporte `ACTIVE`, espera a que el nodo esté `Ready`. El manifiesto reserva un volumen local en el único nodo de esta demo.
+
+```powershell
+(Invoke-RestMethod "$floci/clusters/$cluster").cluster | Select-Object name, status, endpoint
+$nodo = "floci-aws-eks-$cluster"
+docker exec $nodo kubectl wait --for=condition=Ready nodes --all --timeout=120s
+```
+
+Si tras reiniciar Docker Floci pierde el registro y queda un contenedor detenido con ese nombre, elige otro nombre en `$cluster` y vuelve a crear el clúster. Pasa el valor actualizado de `$nodo` a los dos scripts. El clúster nuevo empieza con una base vacía.
+
+### 6.2. Construir y desplegar Telemetría
+
+El commit de ejemplo ya incorpora el cliente real de Inventario y todavía ejecuta la ingesta en modo secuencial. Construir desde su SHA permite repetir esta prueba sin cambiar la rama activa de tu copia.
+
+```powershell
+$commit = '543aba2b798df50e8ffcafc800d442bdec55faf9'
+$imagen = "docker.io/library/telemetria-api:${commit}"
+docker build -t $imagen "https://github.com/samuelbangueroo/PROYECTO-FINAL-PARALELAS.git#$commit"
+if ($LASTEXITCODE -ne 0) { throw 'Fallo la construccion de Telemetria.' }
+
+$inventario = 'http://inventario-voltrix.duckdns.org:7060'
+.\floci\desplegar.ps1 -Contenedor $nodo -Imagen $imagen -InventarioUrl $inventario -ImportarImagen
+```
+
+`-ImportarImagen` carga en el `containerd` de K3s la imagen que acabas de construir en Docker Desktop. Si la imagen ya está publicada en un registro al que K3s puede acceder, pasa su referencia completa en `-Imagen` y omite ese parámetro. Usa una etiqueta por commit para identificar la versión.
+
+El script crea el namespace `voltrix` y un `Secret` local con las credenciales de la base. Carga `INVENTARIO_URL` en el `ConfigMap`, inicia PostgreSQL con un volumen y ejecuta las migraciones una vez mediante un `Job`. Luego aplica el `Deployment` con dos réplicas y su `Service`. Ambos pods reciben la misma `DATABASE_URL` y Kubernetes usa `/health` para comprobar que están listos. El script conserva el volumen y las credenciales entre despliegues.
+
+### 6.3. Probar las dos APIs y guardar evidencia
+
+```powershell
+.\floci\probar.ps1 -Contenedor $nodo | Tee-Object -Variable evidencia
+$evidencia | Set-Content -LiteralPath .\floci\evidencia-sprint2.txt -Encoding utf8
+```
+
+La prueba debe terminar en `OK`. La corrida de referencia quedó guardada en [evidencia-sprint2.txt](evidencia-sprint2.txt). Esta es la secuencia que registra:
+
+1. `kubectl` muestra el Deployment en `2/2`, ambos pods listos y los dos destinos del Service. Cada pod y el Service responden `200` en `/health` con `baseDatos=ok`.
+2. Desde el primer pod se llama a `POST /activos/consulta` con `X-Equipo-Consumidor: equipo-2`. Inventario devuelve un activo válido para la planta, uno registrado en otra planta y uno desconocido.
+3. El mismo pod recibe las tres lecturas en `POST /telemetria`. Telemetría consulta Inventario y devuelve una lectura procesada y dos descartadas.
+4. El segundo pod recupera por `GET /telemetria/{plantaId}` únicamente la lectura válida. La métrica es única por ejecución, así que no se confunde el resultado con lecturas anteriores.
+
+La prueba usa los tres IDs del ejemplo publicado por el Equipo 1 y no envía `estadoReportado`. La consulta a Inventario no cambia el estado de ningún activo. Si cambian los datos de prueba, pasa `-Planta`, `-ActivoValido`, `-ActivoOtraPlanta` y `-ActivoDesconocido` a `probar.ps1` con un lote equivalente.
+
+### 6.4. Actualizar o diagnosticar el despliegue
+
+Cuando esté disponible la versión integrada en `main`, cambia `$commit` por su SHA, repite el bloque de construcción y despliegue y vuelve a ejecutar la prueba. Si el Equipo 1 cambia de URL, actualiza `$inventario` y ejecuta de nuevo `desplegar.ps1`. El script renueva los pods cuando cambia la imagen o la URL.
+
+```powershell
+docker exec $nodo kubectl -n voltrix get pods,job,pvc
+docker exec $nodo kubectl -n voltrix get events --sort-by=.lastTimestamp
+docker exec $nodo kubectl -n voltrix logs -l app=telemetria --prefix=true --tail=40
+```
+
+`ImagePullBackOff` indica que el nodo no encuentra o no puede descargar la imagen. Revisa la etiqueta y la importación o el acceso al registro. Si falla la consulta a Inventario, revisa la URL y la salida HTTP de `probar.ps1`. Puedes volver a ejecutar la guía sobre el mismo clúster para conservar las lecturas de PostgreSQL.

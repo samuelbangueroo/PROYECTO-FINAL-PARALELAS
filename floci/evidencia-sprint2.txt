@@ -1,0 +1,20 @@
+Prueba Floci UTC: 2026-12-01T21:44:21.8300015Z
+deployment "telemetria" successfully rolled out
+NAME         READY   UP-TO-DATE   AVAILABLE   AGE
+telemetria   2/2     2            2           57s
+NAME                          READY   STATUS    RESTARTS   AGE   IP          NODE                               NOMINATED NODE   READINESS GATES
+telemetria-6dd869c7f7-48m4l   1/1     Running   0          58s   10.42.0.7   i-d38b53fdf9653fa2b.ec2.internal   <none>           <none>
+telemetria-6dd869c7f7-hch9d   1/1     Running   0          58s   10.42.0.6   i-d38b53fdf9653fa2b.ec2.internal   <none>           <none>
+NAME       STATUS   VOLUME             CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+postgres   Bound    voltrix-postgres   1Gi        RWO                           <unset>                 102s
+NAME               ADDRESSTYPE   PORTS   ENDPOINTS             AGE
+telemetria-c2wmg   IPv4          8080    10.42.0.6,10.42.0.7   58s
+Imagen: docker.io/library/telemetria-api:543aba2b798df50e8ffcafc800d442bdec55faf9
+Inventario: http://inventario-voltrix.duckdns.org:7060
+GET /health en telemetria-6dd869c7f7-48m4l: {"status":200,"requestId":"f794e64a-b313-494b-9a7d-5d3bf59042c6","body":{"estado":"disponible","baseDatos":"ok","tiempoActivoSeg":57}}
+GET /health en telemetria-6dd869c7f7-hch9d: {"status":200,"requestId":"2fdb7cfc-2521-42ee-a035-102710094ef3","body":{"estado":"disponible","baseDatos":"ok","tiempoActivoSeg":57}}
+GET /health por el Service: {"status":200,"requestId":"2c8c99cf-93ce-439d-9ba1-c0561fe56639","body":{"estado":"disponible","baseDatos":"ok","tiempoActivoSeg":58}}
+POST /activos/consulta desde telemetria-6dd869c7f7-48m4l: {"status":200,"requestId":"82d4295b-358c-4049-88ce-ae6ea157e19c","body":{"encontrados":[{"id":"PL-001-PS-07","plantaId":"PL-001","tipo":"panel_solar","estado":"operativo","capacidadNominalKw":0.55,"fechaInstalacion":"2025-03-14","actualizadoEn":"2026-11-19T13:00:00Z"},{"id":"PL-002-TB-01","plantaId":"PL-002","tipo":"turbina","estado":"en_mantenimiento","capacidadNominalKw":50,"fechaInstalacion":"2024-08-02","actualizadoEn":"2026-11-19T14:00:00Z"}],"desconocidos":["PL-999-PS-01"]}}
+POST /telemetria en telemetria-6dd869c7f7-48m4l: {"status":200,"requestId":"78a5fe0f-c03b-49fa-9ce1-7e1d62be7771","body":{"recibidas":3,"procesadas":1,"descartadas":2,"activosInvalidos":["PL-002-TB-01","PL-999-PS-01"],"metricas":{"modo":"secuencial","workers":1,"elementos":1,"duracionMs":297}}}
+GET /telemetria/PL-001 en telemetria-6dd869c7f7-hch9d: {"status":200,"requestId":"eaec3491-32c8-4f62-9ccc-69e33e29db44","body":[{"plantaId":"PL-001","activoId":"PL-001-PS-07","fechaHora":"2026-12-01T21:44:29.603711Z","metrica":"floci-prueba-f8147fe2a51b451087b01dbc3281db09","valor":250.0,"unidad":"W"}]}
+OK: dos replicas listas, consulta HTTP a Inventario y escritura/lectura entre pods con un PostgreSQL compartido.
