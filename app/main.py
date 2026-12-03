@@ -18,6 +18,7 @@ from app.repositories.telemetria import (
 )
 from app.routers.errores import SolicitudInvalida, respuesta_error
 from app.routers.telemetria import router
+from app.services.procesamiento import WorkerPool
 from app.services.telemetria import ServicioTelemetria
 
 logger = logging.getLogger("uvicorn.error")
@@ -27,6 +28,7 @@ logger = logging.getLogger("uvicorn.error")
 async def lifespan(app: FastAPI):
     app.state.inicio = monotonic()
     yield
+    app.state.servicio.pool.cerrar()
 
 
 def crear_app(
@@ -44,6 +46,7 @@ def crear_app(
     app.state.servicio = ServicioTelemetria(
         repositorio=repositorio,
         activos=ClienteActivos(settings.inventario_url),
+        pool=WorkerPool(tope=settings.max_workers),
     )
     admision = BoundedSemaphore(max_solicitudes)
     app.include_router(router)
