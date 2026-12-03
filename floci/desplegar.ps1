@@ -9,7 +9,7 @@ param(
 
     [switch]$ImportarImagen,
 
-    [string]$Contenedor = 'floci-aws-eks-voltrix-sprint2',
+    [string]$Contenedor = 'floci-aws-eks-voltrix-sprint2-final',
     [ValidateLength(1, 63)]
     [ValidatePattern('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')]
     [string]$Espacio = 'voltrix'

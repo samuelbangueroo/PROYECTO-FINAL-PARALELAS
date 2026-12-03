@@ -34,6 +34,8 @@ spec:
             - name: http
               containerPort: 8080
           env:
+            - name: MAX_WORKERS
+              value: "2"
             - name: INVENTARIO_URL
               valueFrom:
                 configMapKeyRef:
@@ -44,6 +46,9 @@ spec:
                 secretKeyRef:
                   name: telemetria-db
                   key: DATABASE_URL
+          resources:
+            limits:
+              memory: 256Mi
           readinessProbe:
             httpGet:
               path: /health

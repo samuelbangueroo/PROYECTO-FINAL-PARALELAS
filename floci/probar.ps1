@@ -1,14 +1,20 @@
 [CmdletBinding()]
 param(
-    [string]$Contenedor = 'floci-aws-eks-voltrix-sprint2',
+    [string]$Contenedor = 'floci-aws-eks-voltrix-sprint2-final',
     [string]$Espacio = 'voltrix',
+    [string]$ImagenEsperada,
     [string]$Planta = 'PL-001',
-    [string]$ActivoValido = 'PL-001-PS-07',
+    [string]$ActivoValido = 'PL-001-BB-01',
+    [string]$SegundoActivoValido = 'PL-001-PS-01',
     [string]$ActivoOtraPlanta = 'PL-002-TB-01',
     [string]$ActivoDesconocido = 'PL-999-PS-01'
 )
 
 $ErrorActionPreference = 'Stop'
+$ids = @($ActivoValido, $SegundoActivoValido, $ActivoOtraPlanta, $ActivoDesconocido)
+if (@($ids | Sort-Object -Unique).Count -ne 4) {
+    throw 'Usa cuatro activos distintos: dos de la planta, uno de otra planta y uno inexistente.'
+}
 
 function Invoke-Kubectl {
     docker exec $Contenedor kubectl -n $Espacio @args
@@ -66,7 +72,11 @@ Invoke-Kubectl get pods -l app=telemetria -o wide
 Invoke-Kubectl get pvc postgres
 Invoke-Kubectl get endpointslice -l kubernetes.io/service-name=telemetria
 $deploy = Invoke-Kubectl get deployment telemetria -o json | ConvertFrom-Json
-"Imagen: $($deploy.spec.template.spec.containers[0].image)"
+$imagen = $deploy.spec.template.spec.containers[0].image
+"Imagen: $imagen"
+if ($ImagenEsperada -and $imagen -cne $ImagenEsperada) {
+    throw "El Deployment usa $imagen y se esperaba $ImagenEsperada."
+}
 $config = Invoke-Kubectl get configmap telemetria-config -o json | ConvertFrom-Json
 "Inventario: $($config.data.INVENTARIO_URL)"
 
@@ -78,7 +88,7 @@ if ($deploy.status.readyReplicas -ne 2 -or $pods.Count -ne 2) {
     throw 'Se requieren dos replicas listas y dos pods disponibles en el Service.'
 }
 
-$escritura, $lectura = $pods
+$podA, $podB = $pods
 foreach ($pod in $pods) {
     $salud = Invoke-ApiEnPod $pod telemetria '/health'
     if ($salud.status -ne 200 -or $salud.body.baseDatos -ne 'ok') {
@@ -86,45 +96,68 @@ foreach ($pod in $pods) {
     }
     "GET /health en ${pod}: $($salud | ConvertTo-Json -Depth 6 -Compress)"
 }
-$saludServicio = Invoke-ApiEnPod $escritura servicio '/health'
+$saludServicio = Invoke-ApiEnPod $podA servicio '/health'
 if ($saludServicio.status -ne 200 -or $saludServicio.body.baseDatos -ne 'ok') {
     throw 'El Service telemetria no responde con PostgreSQL disponible.'
 }
 "GET /health por el Service: $($saludServicio | ConvertTo-Json -Depth 6 -Compress)"
 
-$ids = @($ActivoValido, $ActivoOtraPlanta, $ActivoDesconocido)
-$inventario = Invoke-ApiEnPod $escritura inventario '/activos/consulta' @{ ids = $ids }
+$inventario = Invoke-ApiEnPod $podA inventario '/activos/consulta' @{ ids = $ids }
 $encontrados = @($inventario.body.encontrados)
-if ($inventario.status -ne 200 -or
-    !($encontrados | Where-Object { $_.id -ceq $ActivoValido -and $_.plantaId -ceq $Planta }) -or
-    !($encontrados | Where-Object { $_.id -ceq $ActivoOtraPlanta -and $_.plantaId -cne $Planta }) -or
+$validos = @($encontrados | Where-Object { $_.plantaId -ceq $Planta }).id
+$otraPlanta = $encontrados | Where-Object { $_.id -ceq $ActivoOtraPlanta -and $_.plantaId -cne $Planta }
+"POST /activos/consulta desde ${podA}: $($inventario | ConvertTo-Json -Depth 8 -Compress)"
+if ($inventario.status -ne 200 -or $validos -cnotcontains $ActivoValido -or
+    $validos -cnotcontains $SegundoActivoValido -or !$otraPlanta -or
     $inventario.body.desconocidos -cnotcontains $ActivoDesconocido) {
-    throw 'Inventario no confirmo el activo valido, el de otra planta y el desconocido esperados.'
+    throw 'Inventario debe confirmar los dos activos validos, el de otra planta y el desconocido.'
 }
-"POST /activos/consulta desde ${escritura}: $($inventario | ConvertTo-Json -Depth 8 -Compress)"
 
-$metrica = "floci-prueba-$([Guid]::NewGuid().ToString('N'))"
+$marca = "floci-prueba-$([Guid]::NewGuid().ToString('N'))"
 $fecha = [DateTime]::UtcNow.ToString('o')
-$lote = @{
-    lecturas = @($ids | ForEach-Object {
-        @{ plantaId = $Planta; activoId = $_; fechaHora = $fecha; metrica = $metrica; valor = 250; unidad = 'W' }
+$casos = @(
+    @{ modo = 'secuencial'; workers = 1; escritura = $podA; lectura = $podB },
+    @{ modo = 'paralelo'; workers = 2; escritura = $podB; lectura = $podA }
+)
+
+foreach ($caso in $casos) {
+    $modo = $caso.modo
+    $metrica = "$marca-$modo"
+    $lecturas = @(for ($i = 0; $i -lt $ids.Count; $i++) {
+        @{ plantaId = $Planta; activoId = $ids[$i]; fechaHora = $fecha; metrica = $metrica; valor = (250 + 25 * $i); unidad = 'W' }
     })
-}
-$registro = Invoke-ApiEnPod $escritura telemetria '/telemetria?modo=secuencial&workers=1' $lote
-"POST /telemetria en ${escritura}: $($registro | ConvertTo-Json -Depth 8 -Compress)"
-if ($registro.status -ne 200 -or $registro.body.recibidas -ne 3 -or
-    $registro.body.procesadas -ne 1 -or $registro.body.descartadas -ne 2 -or
-    $registro.body.activosInvalidos -cnotcontains $ActivoOtraPlanta -or
-    $registro.body.activosInvalidos -cnotcontains $ActivoDesconocido) {
-    throw 'Telemetria debe procesar una lectura y descartar las otras dos.'
+    $ruta = "/telemetria?modo=$modo&workers=$($caso.workers)"
+    $registro = Invoke-ApiEnPod $caso.escritura telemetria $ruta @{ lecturas = $lecturas }
+    "POST $ruta en $($caso.escritura): $($registro | ConvertTo-Json -Depth 8 -Compress)"
+
+    $resultado = $registro.body
+    if ($registro.status -ne 200 -or $resultado.recibidas -ne 4 -or
+        $resultado.procesadas -ne 2 -or $resultado.descartadas -ne 2 -or
+        @($resultado.activosInvalidos).Count -ne 2 -or
+        $resultado.activosInvalidos -cnotcontains $ActivoOtraPlanta -or
+        $resultado.activosInvalidos -cnotcontains $ActivoDesconocido) {
+        throw "El modo $modo debe procesar dos lecturas y descartar las dos invalidas."
+    }
+    $metricas = $resultado.metricas
+    if ($metricas.modo -cne $modo -or $metricas.workers -ne $caso.workers -or
+        $metricas.elementos -ne 2 -or $null -eq $metricas.duracionMs -or $metricas.duracionMs -lt 0) {
+        throw "Las metricas no coinciden con $modo y $($caso.workers) workers efectivos."
+    }
+
+    $guardadas = Invoke-ApiEnPod $caso.lectura telemetria "/telemetria/$([uri]::EscapeDataString($Planta))?metrica=$metrica"
+    $filas = @($guardadas.body)
+    "GET /telemetria/$Planta ($modo) en $($caso.lectura): $($guardadas | ConvertTo-Json -Depth 8 -Compress)"
+    if ($guardadas.status -ne 200 -or $filas.Count -ne 2) {
+        throw "El otro pod debe recuperar las dos lecturas validas del modo $modo."
+    }
+    foreach ($esperada in $lecturas[0..1]) {
+        if (!($filas | Where-Object {
+            $_.plantaId -ceq $esperada.plantaId -and $_.activoId -ceq $esperada.activoId -and
+            $_.metrica -ceq $metrica -and $_.valor -eq $esperada.valor -and $_.unidad -ceq $esperada.unidad
+        })) {
+            throw "Falta la lectura de $($esperada.activoId) del modo $modo."
+        }
+    }
 }
 
-$guardadas = Invoke-ApiEnPod $lectura telemetria "/telemetria/$([uri]::EscapeDataString($Planta))?metrica=$metrica"
-$filas = @($guardadas.body)
-"GET /telemetria/$Planta en ${lectura}: $($guardadas | ConvertTo-Json -Depth 8 -Compress)"
-if ($guardadas.status -ne 200 -or $filas.Count -ne 1 -or $filas[0].activoId -cne $ActivoValido -or
-    $filas[0].metrica -cne $metrica -or $filas[0].valor -ne 250) {
-    throw 'La segunda replica debe recuperar solo la lectura valida guardada por la primera.'
-}
-
-'OK: dos replicas listas, consulta HTTP a Inventario y escritura/lectura entre pods con un PostgreSQL compartido.'
+'OK: dos replicas listas, consulta HTTP a Inventario, secuencial con 1 worker, paralelo con 2 y lecturas recuperadas desde el otro pod.'
