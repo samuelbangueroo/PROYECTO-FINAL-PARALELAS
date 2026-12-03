@@ -433,7 +433,7 @@ def escribir_informe(carpeta, plan, filas, estado, detalle):
         "- Misma carga JSON y SHA-256 para todas las configuraciones de un tamaño.",
         "- Peticiones de una en una; orden de configuraciones alternado con semilla fija.",
         "- Calentamientos y comprobaciones previas excluidos de resultados.",
-        "- HTTP incluye envío y lectura de respuesta. No mide CPU de forma aislada.",
+        "- Tiempo total de la petición: desde el envío hasta la lectura de la respuesta. No mide CPU de forma aislada.",
         "- Procesamiento: duracionMs de la API; agrupar, particionar, procesar y reunir.",
         "- duracionMs excluye Inventario, persistencia y lectura de la petición.",
         "- Partición por activo: cada lote necesita tantos activos distintos como workers pedidos.",
@@ -443,7 +443,7 @@ def escribir_informe(carpeta, plan, filas, estado, detalle):
     ]
     if filas:
         lines += [
-            "| Lecturas | Modo | Workers | n | HTTP mediana ms | Procesamiento mediana ms | Speedup HTTP | Speedup procesamiento |",
+            "| Lecturas | Modo | Workers | n | Petición completa mediana ms | Procesamiento mediana ms | Speedup petición completa | Speedup procesamiento |",
             "|---:|---|---:|---:|---:|---:|---:|---:|",
         ]
         for f in filas:

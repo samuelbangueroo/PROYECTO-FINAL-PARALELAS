@@ -33,7 +33,7 @@ def main(argv=None):
             ax.plot([int(f["cantidad"]) for f in grupo],
                     [float(f[campo]) for f in grupo], marker="o",
                     label=f"{modo}, {workers} worker(s)")
-    for ax, titulo in zip(axes, ("Tiempo HTTP local", "Tiempo de procesamiento (sin E/S)")):
+    for ax, titulo in zip(axes, ("Tiempo total de la petición", "Tiempo de procesamiento (sin E/S)")):
         ax.set(title=titulo, xlabel="Lecturas por lote", ylabel="Mediana (ms)")
         ax.grid(alpha=0.25)
         ax.legend()
