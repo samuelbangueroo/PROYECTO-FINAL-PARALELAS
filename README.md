@@ -17,6 +17,10 @@ y ambos modos de procesamiento. La [evidencia](floci/evidencia-sprint2.txt) regi
 
 ## API de Telemetría
 
+Para crear una EC2 nueva con red, Docker, swap y despliegue automático, consultar
+la [guía de Terraform](infra/terraform/README.md). El módulo se valida sin crear
+recursos; su aplicación en AWS es un paso separado.
+
 Desde la raíz del repositorio, copia `.env.example` a `.env` si aún no existe y ejecuta
 `docker compose up --build`. Si ya tienes un `.env`, añade o actualiza
 `INVENTARIO_URL=http://inventario-voltrix.duckdns.org:7060`.
