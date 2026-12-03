@@ -330,10 +330,6 @@ def validar_resultado(resultado, cantidad, modo, workers):
         )
     if type(metricas.get("elementos")) is not int or metricas["elementos"] != cantidad:
         raise BenchmarkPendiente("metricas.elementos no coincide con el lote.")
-    duracion = metricas.get("duracionMs")
-    if type(duracion) not in (float, int) or not math.isfinite(duracion) or duracion < 0:
-        raise BenchmarkPendiente("metricas.duracionMs debe ser finito y no negativo.")
-    return float(duracion)
 
 
 def leer_lotes(carpeta, plan):
@@ -363,7 +359,7 @@ def medir(cliente, datos, cantidad, modo, workers, fase, repeticion, carpeta):
     # Conservar también la respuesta que descubre un paralelo no implementado.
     with (carpeta / "respuestas.jsonl").open("a", encoding="utf-8") as archivo:
         archivo.write(json.dumps(muestra, ensure_ascii=False, allow_nan=False) + "\n")
-    muestra["procesamiento_ms"] = validar_resultado(resultado, cantidad, modo, workers)
+    validar_resultado(resultado, cantidad, modo, workers)
     return muestra
 
 
@@ -382,17 +378,12 @@ def resumir(muestras):
             "http_promedio_ms": statistics.mean(tiempos),
             "http_desviacion_ms": statistics.stdev(tiempos) if len(tiempos) > 1 else 0,
             "http_p95_ms": tiempos[math.ceil(0.95 * len(tiempos)) - 1],
-            "procesamiento_mediana_ms": statistics.median(m["procesamiento_ms"] for m in grupo),
         })
     bases = {f["cantidad"]: f for f in filas if f["modo"] == "secuencial"}
     for fila in filas:
         base = bases[fila["cantidad"]]
         fila["speedup_http"] = (
             base["http_mediana_ms"] / fila["http_mediana_ms"] if fila["http_mediana_ms"] > 0 else None
-        )
-        fila["speedup_procesamiento"] = (
-            base["procesamiento_mediana_ms"] / fila["procesamiento_mediana_ms"]
-            if base["procesamiento_mediana_ms"] > 0 and fila["procesamiento_mediana_ms"] > 0 else None
         )
     return filas
 
@@ -434,8 +425,6 @@ def escribir_informe(carpeta, plan, filas, estado, detalle):
         "- Peticiones de una en una; orden de configuraciones alternado con semilla fija.",
         "- Calentamientos y comprobaciones previas excluidos de resultados.",
         "- Tiempo total de la petición: desde el envío hasta la lectura de la respuesta. No mide CPU de forma aislada.",
-        "- Procesamiento: duracionMs de la API; agrupar, particionar, procesar y reunir.",
-        "- duracionMs excluye Inventario, persistencia y lectura de la petición.",
         "- Partición por activo: cada lote necesita tantos activos distintos como workers pedidos.",
         "- Speedup = mediana secuencial / mediana paralela. Mayor que 1 indica menor tiempo.",
         "- Se comprueban conteos iguales, cero descartes y modo/workers reportados.",
@@ -443,14 +432,13 @@ def escribir_informe(carpeta, plan, filas, estado, detalle):
     ]
     if filas:
         lines += [
-            "| Lecturas | Modo | Workers | n | Petición completa mediana ms | Procesamiento mediana ms | Speedup petición completa | Speedup procesamiento |",
-            "|---:|---|---:|---:|---:|---:|---:|---:|",
+            "| Lecturas | Modo | Workers | n | Tiempo total de la petición mediana ms | Speedup petición completa |",
+            "|---:|---|---:|---:|---:|---:|",
         ]
         for f in filas:
             lines.append(
                 f"| {f['cantidad']} | {f['modo']} | {f['workers']} | {f['repeticiones']} | "
-                f"{f['http_mediana_ms']:.3f} | {f['procesamiento_mediana_ms']:.3f} | "
-                f"{numero_o_nd(f['speedup_http'])} | {numero_o_nd(f['speedup_procesamiento'])} |"
+                f"{f['http_mediana_ms']:.3f} | {numero_o_nd(f['speedup_http'])} |"
             )
     else:
         lines.append("No hay una comparación completa válida. No presentar tiempos de pruebas simuladas.")
@@ -464,7 +452,7 @@ def escribir_informe(carpeta, plan, filas, estado, detalle):
         "- Entre repeticiones se acumulan filas; el orden alternado reduce pero no elimina ese sesgo.",
         "- Usar el mismo Inventario en ambos modos. Declarar si es real o simulado y dónde se ejecuta.",
         "- Sin estadoReportado: se mide ingesta válida, no actualizaciones de estado.",
-        "- Una duración de procesamiento de 0 ms impide calcular su speedup por falta de resolución.",
+        "- El tiempo total no permite atribuir las diferencias a una etapa específica de la API.",
         "- Adjuntar evidencia de memoria, commit de la API, configuración y procedimiento de restauración.",
         "",
     ]
