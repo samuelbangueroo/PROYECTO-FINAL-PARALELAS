@@ -1,5 +1,10 @@
 # Benchmark local · Procesamiento secuencial y paralelo
 
+La [comparación final de tiempo total](evidencias/benchmark-final/README.md)
+incluye 100, 1.000, 5.000, 25.000 y 30.000 lecturas. Solo el lote de 25.000
+se sustituyó por una medición con base inicialmente vacía; los demás resultados
+se conservan. Se documentan las sesiones y sus condiciones por separado.
+
 El benchmark mide únicamente el tiempo total de la petición, desde el envío del
 lote hasta la lectura completa de la respuesta. Los resúmenes, el informe y la
 gráfica comparan esta duración entre secuencial y paralelo; no comparan tiempos internos.
@@ -182,6 +187,7 @@ En la carpeta del plan se generan:
 | resumen.csv y resumen.json | Medianas, promedio, desviación, p95 HTTP y speedup |
 | informe.md | Borrador de informe con resultados y límites |
 | comparacion.png | Gráfica opcional |
+| tabla-tiempo-total.png | Tabla comparativa en imagen, generada junto con la gráfica |
 
 El tiempo total de la petición incluye envío, validación, Inventario, procesamiento,
 guardado y lectura de respuesta. En los archivos se conserva el prefijo `http_`:
@@ -199,6 +205,9 @@ Para generar la gráfica de una ejecución completada:
 python -m pip install matplotlib
 python benchmarks/graficar.py --carpeta benchmarks/resultados/medicion-01
 ~~~
+
+El mismo comando genera `comparacion.png` y `tabla-tiempo-total.png`, con las
+medianas del tiempo total para secuencial y las configuraciones paralelas medidas.
 
 Completa las conclusiones del informe con lo observado y la estrategia que
 explique la persona 2. Adjunta evidencia de memoria durante las mediciones

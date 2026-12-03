@@ -4,7 +4,9 @@
 
 El paquete [benchmarks](benchmarks/README.md) compara la ingesta secuencial y paralela
 con datos generados o lecturas importadas desde JSON. Valida los activos distintos,
-los workers efectivos y los descartes; distingue tiempo HTTP y procesamiento.
+los workers efectivos y los descartes; mide únicamente el tiempo total de la petición.
+La [comparación final](benchmarks/evidencias/benchmark-final/README.md) incluye
+resultados, gráfica, tabla y las condiciones de cada medición.
 La medición completa requiere Inventario operativo y PostgreSQL local.
 
 ## Kubernetes local · Sprint 2
