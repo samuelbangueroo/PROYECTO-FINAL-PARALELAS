@@ -1,0 +1,6 @@
+# Solo para el entorno local de benchmark; usar junto con docker-compose.yml.
+services:
+  api:
+    environment:
+      MAX_WORKERS: ${BENCHMARK_MAX_WORKERS:-2}
+    mem_limit: ${BENCHMARK_API_MEM_LIMIT:-256m}

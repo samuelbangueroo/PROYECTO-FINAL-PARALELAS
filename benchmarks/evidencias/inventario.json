@@ -1,0 +1,66 @@
+{
+  "fecha_utc": "2026-12-03T04:18:00.311347+00:00",
+  "url_inventario": "http://inventario-voltrix.duckdns.org:7060",
+  "comprobaciones": [
+    {
+      "ruta": "/health",
+      "metodo": "GET",
+      "http": 200,
+      "request_id": "3064a7e7-c709-4717-ab08-2570c5400cd4"
+    },
+    {
+      "ruta": "/activos?limit=100&offset=0",
+      "metodo": "GET",
+      "http": 200,
+      "request_id": "368f8550-ea75-4efa-8aba-4f87d35d0b1e"
+    },
+    {
+      "ruta": "/activos?limit=100&offset=100",
+      "metodo": "GET",
+      "http": 200,
+      "request_id": "6c77d0bb-8f0c-424a-aef6-4e18c6152af3"
+    },
+    {
+      "ruta": "/activos?limit=100&offset=200",
+      "metodo": "GET",
+      "http": 200,
+      "request_id": "fcc3627c-d697-4926-b524-de52fe129c3e"
+    },
+    {
+      "ruta": "/activos/consulta",
+      "metodo": "POST",
+      "http": 200,
+      "request_id": "4c946068-d283-4dee-ab2c-1a35ccf954a8",
+      "ids_solicitados": 200,
+      "encontrados": 200,
+      "desconocidos": 0,
+      "plantas_coinciden": true
+    },
+    {
+      "ruta": "/activos/consulta",
+      "metodo": "POST",
+      "http": 200,
+      "request_id": "f44bb5af-9dd4-48fe-992e-ca87c0345a2a",
+      "ids_solicitados": 1,
+      "encontrados": 1,
+      "desconocidos": 0,
+      "plantas_coinciden": true
+    },
+    {
+      "ruta": "/activos/consulta",
+      "metodo": "POST",
+      "http": 200,
+      "request_id": "748a25c2-43db-441c-83c0-f7059ebd18b5",
+      "ids_solicitados": [
+        "PL-001-BB-01",
+        "BENCHMARK-ID-INEXISTENTE-20261202"
+      ],
+      "encontrados": 1,
+      "desconocidos": [
+        "BENCHMARK-ID-INEXISTENTE-20261202"
+      ]
+    }
+  ],
+  "version_inventario": "d741e1bffedddbc45756412e815f9515b87c38e5",
+  "alcance": "Consulta de Inventario; sin ingesta ni cambios de estado. No mide rendimiento de Telemetria."
+}
