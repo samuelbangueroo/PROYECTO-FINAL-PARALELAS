@@ -32,10 +32,31 @@ Persiste las lecturas válidas en PostgreSQL, reporta los descartes y, si
 hay estados reportados, envía a Inventario los cambios en orden cronológico.
 Las actualizaciones de Inventario se solicitan antes de guardar el lote local.
 Si Inventario falla, la API devuelve `502`; los cambios ya aplicados en
-Inventario pueden haberse conservado. El modo ejecutado sigue siendo secuencial.
+Inventario pueden haberse conservado.
 
-Ejecuta las pruebas de integración con un Inventario simulado y sin una base
-de datos externa con `uv run python -m unittest discover -s tests`.
+### Procesamiento secuencial y paralelo (Avance 3)
+
+`POST /telemetria?modo=secuencial|paralelo&workers=1..64` (por defecto `paralelo`).
+Las lecturas válidas se agrupan por activo y se reparten en particiones
+equilibradas por cantidad de lecturas (`app/services/procesamiento.py`). Cada
+partición se procesa con la misma función pura: ordena por `fechaHora`, colapsa
+las rachas de `estadoReportado` y calcula estadísticas de `valor`. En modo
+secuencial se procesa una sola partición en el hilo de la petición; en modo
+paralelo, un `ProcessPoolExecutor` persistente. Solo el hilo principal guarda,
+en una transacción.
+
+- `workers` efectivo = `min(workers pedidos, activos válidos, MAX_WORKERS)`.
+  Si no se envía, se usa `min(CPUs, MAX_WORKERS)`. En secuencial siempre es 1.
+- `MAX_WORKERS` (variable de entorno) vale 2 por defecto, por el límite de 256 MiB del contenedor.
+- `duracionMs` mide solo particionar, procesar y reunir. No incluye leer la
+  petición, Inventario ni el guardado. `elementos` son las lecturas válidas procesadas.
+
+Pruebas y reglas de capas (dependencias de desarrollo):
+
+```bash
+uv run pytest
+uv run lint-imports
+```
 
 ### Integración con PostgreSQL
 

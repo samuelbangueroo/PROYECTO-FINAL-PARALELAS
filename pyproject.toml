@@ -11,3 +11,44 @@ dependencies = [
     "sqlalchemy>=2.1.9",
     "uvicorn==0.54.0",
 ]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "import-linter>=2.17",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Capas de la aplicación"
+type = "layers"
+layers = [
+    "app.main",
+    "app.routers",
+    "app.services",
+    "app.clients | app.repositories",
+    "app.schemas | app.models",
+    "app.core",
+]
+
+[[tool.importlinter.contracts]]
+name = "El procesamiento de los workers es puro (sin base, red ni ORM)"
+type = "forbidden"
+source_modules = ["app.services.procesamiento"]
+forbidden_modules = [
+    "app.clients",
+    "app.repositories",
+    "app.models",
+    "app.core",
+    "sqlalchemy",
+    "psycopg",
+    "pydantic",
+    "fastapi",
+]

@@ -3,8 +3,14 @@ from datetime import datetime
 from time import perf_counter
 
 from app.clients.activos import Activo, CambioEstado, ClienteActivos
-from app.core.tipos import TipoActivo
+from app.core.tipos import Modo, TipoActivo
 from app.repositories.telemetria import FiltrosLecturas, RepositorioTelemetria
+from app.services.procesamiento import (
+    Particionador,
+    ProcesadorSecuencial,
+    ResumenActivo,
+    WorkerPool,
+)
 from app.schemas.telemetria import (
     LecturaTelemetria,
     LoteTelemetria,
@@ -25,13 +31,34 @@ class ConsultaLecturas:
     metrica: str | None
 
 
+@dataclass(frozen=True)
+class Procesamiento:
+    """Resultado de la etapa de procesamiento (lo que reúne el hilo principal)."""
+
+    modo: Modo
+    workers: int  # workers efectivamente usados
+    elementos: int  # lecturas válidas procesadas
+    duracion_ms: int
+    resumenes: list[ResumenActivo]  # por activo, ordenado por activoId
+
+
 class ServicioTelemetria:
-    def __init__(self, repositorio: RepositorioTelemetria, activos: ClienteActivos) -> None:
+    """TelemetriaService del DAS: coordina validación, procesamiento y guardado."""
+
+    def __init__(
+        self,
+        repositorio: RepositorioTelemetria,
+        activos: ClienteActivos,
+        pool: WorkerPool | None = None,
+    ) -> None:
         self.repositorio = repositorio
         self.activos = activos
+        self.pool = pool if pool is not None else WorkerPool(tope=2)
+        self.secuencial = ProcesadorSecuencial()
 
-    def registrar(self, lote: LoteTelemetria) -> ResultadoLote:
-        inicio = perf_counter()
+    def registrar(
+        self, lote: LoteTelemetria, modo: Modo = "paralelo", workers: int | None = None
+    ) -> ResultadoLote:
         inventario = self.activos.consultar([lectura.activoId for lectura in lote.lecturas])
         validas = []
         invalidos = set()
@@ -42,8 +69,10 @@ class ServicioTelemetria:
             else:
                 validas.append(lectura)
 
+        procesamiento = self.procesar(validas, modo, workers)
         self._enviar_cambios(validas, inventario)
         if validas:
+            # Solo el hilo principal guarda, en una transacción (todo o nada).
             self.repositorio.guardar(validas)
         return ResultadoLote(
             recibidas=len(lote.lecturas),
@@ -51,11 +80,46 @@ class ServicioTelemetria:
             descartadas=len(lote.lecturas) - len(validas),
             activosInvalidos=sorted(invalidos) or None,
             metricas=MetricasProcesamiento(
-                modo="secuencial",
-                workers=1,
-                elementos=len(validas),
-                duracionMs=int((perf_counter() - inicio) * 1000),
+                modo=procesamiento.modo,
+                workers=procesamiento.workers,
+                elementos=procesamiento.elementos,
+                duracionMs=procesamiento.duracion_ms,
             ),
+        )
+
+    def procesar(
+        self, validas: list[LecturaTelemetria], modo: Modo, workers: int | None
+    ) -> Procesamiento:
+        """Particiona, procesa y reúne las lecturas válidas.
+
+        Métricas:
+        - ``duracion_ms``: solo esta etapa (preparar y particionar los datos,
+          procesar y reunir), medida con ``perf_counter``. No incluye leer la
+          petición, consultar Inventario, enviarle cambios ni guardar.
+        - ``elementos``: cantidad de lecturas válidas procesadas.
+        - ``workers``: en secuencial siempre 1; en paralelo,
+          ``min(pedidos o el valor por defecto, cantidad de activos, tope)``.
+        """
+        inicio = perf_counter()
+        grupos = Particionador.agrupar(
+            (l.activoId, (i, l.fechaHora, l.valor, l.estadoReportado))
+            for i, l in enumerate(validas)
+        )
+        if not grupos:
+            # Nada válido que procesar: no se lanza el pool. El contrato exige workers >= 1.
+            resumenes, usados = [], 1
+        elif modo == "secuencial":
+            resumenes, usados = self.secuencial.procesar(grupos), ProcesadorSecuencial.workers
+        else:
+            n = self.pool.workers_efectivos(workers, len(grupos))
+            particiones = Particionador.repartir(grupos, n)
+            resumenes, usados = self.pool.procesar(particiones), len(particiones)
+        return Procesamiento(
+            modo=modo,
+            workers=usados,
+            elementos=len(validas),
+            duracion_ms=int((perf_counter() - inicio) * 1000),
+            resumenes=resumenes,
         )
 
     def _enviar_cambios(
