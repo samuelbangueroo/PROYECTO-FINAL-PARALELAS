@@ -13,14 +13,15 @@ El tope de la API es 2 por defecto y cada activo completo va a una sola partici�
 Por eso el benchmark pide 2 workers por defecto y rechaza lotes con menos activos
 distintos que workers pedidos. Muchas lecturas de un solo activo no bastan.
 
-Se verificó el Inventario publicado el 2 de diciembre de 2026 (hora Colombia):
-`GET /health` devolvió 200 y `GET /activos?limit=4&offset=0` devolvió cuatro activos
-y total 1270. Sin embargo, `POST /activos/consulta` con esos cuatro IDs existentes
-(`PL-001-BB-01`, `PL-001-BB-02`, `PL-001-PS-01`, `PL-001-PS-02`) devolvió 400:
-«En el primer avance envíe el cuerpo de ejemplo publicado en el OpenAPI».
-Request ID: `e5f7ba50-cbe4-49ac-9a30-eb0ea690c574`.
-Falta habilitar la consulta general que necesita Telemetría para validar lotes.
-Esta comprobación solo leyó Inventario; no ingirió lecturas ni actualizó estados.
+Se volvió a verificar el Inventario publicado el 2 de diciembre de 2026 (hora Colombia),
+versión `d741e1bffedddbc45756412e815f9515b87c38e5`. La restricción al cuerpo de
+ejemplo ya está resuelta: `/activos/consulta` devuelve 200 con IDs del catálogo.
+Se verificaron 201 activos en bloques de 200 y 1, sin desconocidos ni diferencias
+de planta. Una consulta mixta también identificó correctamente un ID inexistente.
+El catálogo informa 1270 activos. Los códigos HTTP, versión y request IDs están en
+[evidencias/inventario.json](evidencias/inventario.json).
+Esta comprobación solo leyó Inventario; no ingirió lecturas ni actualizó estados,
+y no constituye un benchmark de Telemetría ni comprueba actualizaciones de estado.
 `/health` de Telemetría solo comprueba PostgreSQL; no demuestra que Inventario esté disponible.
 
 Hay dos fuentes de carga, declaradas en el plan y en el informe:
@@ -64,14 +65,16 @@ Genera lotes de 100, 1000 y 5000 lecturas, hashes SHA-256, plan de medición,
 características del computador e informe marcado PREPARADO_SIN_MEDIR.
 No hace peticiones HTTP ni inventa resultados.
 
-Los dos activos de activos.ejemplo.json vienen de la demo. Acuerda con la persona
-1 cuáles existen en Inventario real y a qué planta pertenecen. Puedes proporcionar
-otro archivo JSON con la misma estructura.
+Los dos activos de activos.ejemplo.json vienen de la demo. Para usar IDs consultados
+en el Inventario publicado, utiliza [activos.inventario.json](activos.inventario.json):
+incluye ocho IDs y plantas verificados en la comprobación anterior. Revalídalos antes
+de medir si cambia el catálogo. Usar estos IDs mantiene los valores generados como
+sintéticos; no los convierte en lecturas reales de sensores.
 
 Para una nueva ejecución:
 
 ~~~powershell
-python benchmarks/benchmark.py preparar --activos benchmarks/activos.ejemplo.json --tamanos 100 1000 5000 --workers 2 --repeticiones 5 --calentamientos 1 --salida benchmarks/resultados/medicion-01
+python benchmarks/benchmark.py preparar --activos benchmarks/activos.inventario.json --tamanos 100 1000 5000 --workers 2 --repeticiones 5 --calentamientos 1 --salida benchmarks/resultados/medicion-01
 ~~~
 
 Usa una carpeta nueva cada vez y conserva sus lotes sin modificarlos.
@@ -133,7 +136,7 @@ de Inventario. El script detecta el equipo del cliente, no la asignación de Doc
 Entre repeticiones se acumulan filas: el orden alternado reduce el sesgo del orden
 fijo, pero no elimina los efectos del crecimiento de la base.
 
-## 4. Ejecutar cuando Inventario acepte la consulta general
+## 4. Ejecutar el benchmark local
 
 Después de confirmar los activos con Inventario:
 
