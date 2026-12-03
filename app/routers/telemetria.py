@@ -19,7 +19,6 @@ from app.schemas.telemetria import (
     Salud,
     TipoActivo,
 )
-from app.services.telemetria import ServicioTelemetria
 
 router = APIRouter()
 contrato = Path(__file__).resolve().parents[2] / "openapi.yaml"
@@ -41,6 +40,7 @@ Servicio = Annotated[ServicioTelemetria, Depends(obtener_servicio)]
 @router.post(
     "/telemetria",
     operation_id="registrarTelemetria",
+    response_model_exclude_none=True,
     dependencies=[Depends(validar_consumidor)],
 )
 def registrar_telemetria(
@@ -49,8 +49,10 @@ def registrar_telemetria(
     modo: Modo = "paralelo",
     workers: Annotated[int | None, Query(ge=1, le=64)] = None,
 ) -> ResultadoLote:
-    # Se validan las opciones del contrato. La demo registra el modo realmente ejecutado.
-    return servicio.registrar(lote)
+    # `def` (no async): FastAPI lo ejecuta en su pool de hilos, así el
+    # procesamiento y el guardado no bloquean el bucle de eventos.
+    # modo y workers fuera de rango -> 400 SOLICITUD_INVALIDA (manejador de validación).
+    return servicio.registrar(lote, modo=modo, workers=workers)
 
 
 @router.get(
