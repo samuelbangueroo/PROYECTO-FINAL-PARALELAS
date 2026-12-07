@@ -1,0 +1,38 @@
+name: Validar Terraform
+
+on:
+  pull_request:
+    paths:
+      - "infra/terraform/**"
+      - "docker-compose.yml"
+      - "compose.ec2.yml"
+      - "scripts/deploy.sh"
+      - ".github/workflows/terraform.yml"
+  push:
+    branches: [main, develop]
+    paths:
+      - "infra/terraform/**"
+      - "docker-compose.yml"
+      - "compose.ec2.yml"
+      - "scripts/deploy.sh"
+      - ".github/workflows/terraform.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+      - run: terraform fmt -check -recursive
+        working-directory: infra/terraform
+      - run: terraform init -backend=false -input=false
+        working-directory: infra/terraform
+      - run: terraform validate
+        working-directory: infra/terraform
+      - run: terraform test
+        working-directory: infra/terraform
