@@ -50,6 +50,8 @@ Guion de 13 min 30 s de exposición, con 90 s para demostración o preguntas.
 - Las 15 medianas de tabla y gráfica coinciden con las imágenes seleccionadas por
   el usuario y con `benchmarks/evidencias/benchmark-final/resumen.csv`.
 - Tabla HTML y gráfica SVG editables. Imágenes originales conservadas en `assets/`.
+- Tres capturas de integración conservadas sin alterar sus píxeles, con selector
+  y ampliación comprobados en la diapositiva 10, también sin conexión.
 - Funcionamiento sin conexión y sin descargas de librerías, fuentes o imágenes.
 - Vista comprobada a 1440×900, 1366×768, 1920×1080 y 390×844.
 - Impresión de todas las diapositivas, incluso las que están ocultas al presentar,
@@ -58,4 +60,4 @@ Guion de 13 min 30 s de exposición, con 90 s para demostración o preguntas.
 
 Las evidencias de infraestructura incluidas en las diapositivas son históricas.
 La matriz de FUENTES.md y las notas señalan las comprobaciones adicionales que
-requiere la rúbrica, especialmente la ejecución real de Terraform, swap y logs del proveedor.
+requiere la rúbrica, especialmente la ejecución real de Terraform y swap. Las capturas de integración aportadas por el usuario se incorporan en la diapositiva 10.

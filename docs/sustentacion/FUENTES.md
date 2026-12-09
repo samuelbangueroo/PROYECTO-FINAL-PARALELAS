@@ -1,8 +1,8 @@
 # Fuentes y cobertura de la rúbrica
 
-La presentación usa el código del proyecto y los resultados de `benchmarks/evidencias/benchmark-final/resumen.csv`, seleccionados por el usuario mediante la tabla y la gráfica adjuntas. Las 15 medianas coinciden con esas imágenes, incluidos los valores de 25.000 lecturas: 4.005,91 / 4.496,93 / 3.873,09 ms. No se modificaron las muestras ni las mediciones históricas.
+La presentación usa el código del proyecto y los resultados de `benchmarks/evidencias/benchmark-final/resumen.csv`, seleccionados por el usuario mediante la tabla y la gráfica adjuntas. Las 15 medianas coinciden con esas imágenes, incluidos los valores de 25.000 lecturas: 4.005,91 / 4.496,93 / 3.873,09 ms. No se modificaron los valores medidos. Las etiquetas de sesión y las referencias de los metadatos se normalizaron.
 
-La tabla es HTML y la gráfica es SVG, ambas editables y basadas en el mismo CSV. Se conservan las imágenes entregadas en `assets/` como referencia. El HTML no necesita esas imágenes para funcionar sin conexión.
+La tabla es HTML y la gráfica es SVG, ambas editables y basadas en el mismo CSV. Se conservan las imágenes entregadas en `assets/` como referencia. Las capturas de integración están incrustadas en el HTML para funcionar sin conexión.
 
 ## Cobertura y tiempos
 
@@ -27,4 +27,4 @@ RA2 asigna 12% a arquitectura y consumo, y 8% a entregas: diseño 2%, Avance 1 3
 - `infra/terraform`, `.github/workflows`, `docker-compose.yml`, `floci`: infraestructura y despliegue.
 - `tests` y `benchmarks/tests`: verificación automatizada.
 
-Las pruebas simuladas de Terraform no demuestran un arranque real en AWS. La evidencia de Floci es del 3 de diciembre. Para la demo final se deben mostrar el log del proveedor, el directorio compartido actualizado, memoria y swap de EC2 y los aportes reales de cada integrante. Estas aclaraciones quedan en las notas para mantener concisa la exposición.
+Las pruebas simuladas de Terraform no demuestran un arranque real en AWS. La evidencia de Floci es del 3 de diciembre. La diapositiva 10 incorpora tres capturas del proveedor y de Telemetría, detalladas en [EVIDENCIAS-INTEGRACION.md](EVIDENCIAS-INTEGRACION.md). Para la demo final quedan el directorio compartido actualizado, memoria y swap de EC2 y los aportes reales de cada integrante. Estas aclaraciones quedan en las notas para mantener concisa la exposición.

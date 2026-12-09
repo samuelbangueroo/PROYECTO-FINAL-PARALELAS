@@ -15,6 +15,7 @@ Son 12 diapositivas para 15 minutos. Funcionan sin conexión, sin dependencias y
 - La tabla y la gráfica usan los resultados elegidos para la sustentación. **Ctrl + P** imprime todas las diapositivas.
 - [Guion de exposición](docs/sustentacion/GUION.md).
 - [Fuentes, cobertura de la rúbrica y evidencias pendientes](docs/sustentacion/FUENTES.md).
+- [Capturas de integración con Inventario y los equipos 4 y 5](docs/sustentacion/EVIDENCIAS-INTEGRACION.md).
 - [Verificaciones de esta entrega](docs/sustentacion/VERIFICACION.md).
 
 La presentación usa el código del proyecto y los resultados de

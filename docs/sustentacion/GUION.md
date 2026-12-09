@@ -38,9 +38,9 @@
 
  Tiempo sugerido: 105 segundos.  Docker construye la aplicación. Compose ejecuta API y PostgreSQL con límites de 256 MiB, reinicio y un volumen para datos. Solo API publica 8080; PostgreSQL escucha internamente en db:5433. El contenedor temporal Alembic aplica migraciones antes de arrancar la API. Terraform define VPC, subred, rutas, Security Group, rol SSM y EC2 de 1 GiB, con disco cifrado e IMDSv2. El bootstrap instala Docker, habilita 1 GiB de swap y ejecuta el despliegue. SSH está cerrado por defecto. El CD usa OIDC y SSM para actualizar la imagen. Las pruebas simuladas de Terraform validan el diseño pero no equivalen a ejecutar apply en AWS. Mostrar memoria, swap y salud de la instancia en la demo.
 
-## 10. Dos réplicas comparten el histórico (10:15–11:45)
+## 10. Evidencia de consumo entre servicios (10:15–11:45)
 
- Tiempo sugerido: 90 segundos.  La evidencia del 3 de diciembre registra dos pods Running, Deployment 2/2 y PVC Bound de 1 GiB. Las lecturas escritas desde un pod se recuperan desde el otro, porque comparten PostgreSQL. Cada pod tiene readinessProbe a /health y tope de memoria. Se consultó Inventario y se enviaron lotes en ambos modos: cuatro lecturas recibidas, dos procesadas y dos descartadas. Diferenciar pods de workers: cada réplica de API administra su propio pool. Para acreditar consumo real contra la versión final del proveedor, mostrar el log de Inventario que identifica equipo-2 y el directorio compartido con las URLs vigentes.
+Mostrar las tres capturas con los botones, sin añadir diapositivas. Inventario registra consultas y actualizaciones de estado con HTTP 200. El prefijo de requestId 49501a7c de la consulta coincide con la evidencia del cliente en `floci/evidencia-sprint2.txt`. Los logs de Telemetría identifican al equipo 4 en consultas a varias plantas y al equipo 5 en GET /telemetria/PL-002, ambos con estado 200. Ampliar una captura si el docente pide leer el registro. Las capturas respaldan a los equipos 4 y 5; no afirmar consumo del equipo 3 ni inferir el origen EC2 solo a partir de estos recortes. Las fechas visibles son UTC.
 
 ## 11. Las pruebas respaldan las decisiones (11:45–13:00)
 
@@ -52,7 +52,7 @@
 
 ## Demo breve / 13:30–15:00
 
-Mostrar /health, enviar un lote pequeño y consultar el histórico. Mostrar dos pods listos y el registro del consumidor equipo-2 en Inventario. Llevar a mano memoria, swap, URLs del directorio compartido y los registros de entregas y aportes individuales. Evitar ejecutar el benchmark completo durante los 15 minutos.
+Mostrar /health, enviar un lote pequeño y consultar el histórico. Mostrar dos pods listos y las capturas de integración incorporadas en la diapositiva 10. Llevar a mano memoria, swap, URLs del directorio compartido y los registros de entregas y aportes individuales. Evitar ejecutar el benchmark completo durante los 15 minutos.
 
 ## Preguntas de respaldo
 
