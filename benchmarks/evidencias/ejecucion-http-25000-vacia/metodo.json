@@ -1,0 +1,18 @@
+{
+  "sustitucion": "Solo las tres configuraciones de 25000; las otras doce filas permanecen exactamente iguales.",
+  "fuente_resultados_conservados": "benchmarks/evidencias/ejecucion-http-optimizada/resumen.json",
+  "fuente_25000": "benchmarks/resultados/25000-base-vacia-20261203",
+  "filas_iniciales": 0,
+  "volumen": "voltrix-25000-vacia-20261203_pgdata",
+  "sha256_procesamiento_api": "a35ef09ed19f9f90d50ead341f8637408ad159ffd386017ba04495b651c466e6",
+  "recursos": "API 512 MiB, MAX_WORKERS=4; PostgreSQL 256 MiB; 2 nucleos fisicos, 4 hilos logicos",
+  "lotes_25000": [
+    {
+      "cantidad": 25000,
+      "archivo": "datos/lote-25000.json",
+      "sha256": "8f1fa70dc335985be2d6b465aabd83baceff98f8a158e3336f0788b6406922b6",
+      "activos_distintos": 8
+    }
+  ],
+  "nota": "Base vacia al inicio del benchmark de 25000, no antes de cada peticion. Comprobaciones y calentamientos tambien insertan lecturas. Inventario real remoto; valores sinteticos y mismos activos reales. Los otros tamanos conservan sus mediciones anteriores con datos acumulados."
+}
