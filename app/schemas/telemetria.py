@@ -92,4 +92,5 @@ class ResultadoLote(BaseModel):
 class Salud(BaseModel):
     estado: Literal["disponible", "no_disponible"]
     baseDatos: Literal["ok", "error"]
+    version: str = "1.0.0"
     tiempoActivoSeg: int = Field(ge=0)

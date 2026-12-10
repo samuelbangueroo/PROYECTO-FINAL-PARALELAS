@@ -68,6 +68,10 @@ El modo por defecto es `paralelo`. Cada lectura requiere `plantaId`, `activoId`,
 `estadoReportado` es opcional, pero debe contener un estado válido si aparece.
 Los esquemas rechazan campos adicionales.
 
+`GET /health` incluye `version: "1.0.0"` tanto en la respuesta saludable como
+cuando PostgreSQL no está disponible. El campo identifica la versión de la API,
+no el SHA del commit ni la versión del contrato OpenAPI.
+
 La consulta admite `desde` inclusivo, `hasta` exclusivo, `activoId`, `tipoActivo`,
 `metrica`, `limit` (1–200, por defecto 50) y `offset` (>=0, por defecto 0).
 `X-Next-Offset` indica otra página. El repositorio ordena por fecha e ID interno
