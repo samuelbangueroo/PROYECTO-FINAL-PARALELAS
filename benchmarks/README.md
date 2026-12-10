@@ -1,9 +1,8 @@
 # Benchmark local · Procesamiento secuencial y paralelo
 
 La [comparación final de tiempo total](evidencias/benchmark-final/README.md)
-incluye 100, 1.000, 5.000, 25.000 y 30.000 lecturas. Solo el lote de 25.000
-se sustituyó por una medición con base inicialmente vacía; los demás resultados
-se conservan. Se documentan las sesiones y sus condiciones por separado.
+incluye 100, 1.000, 5.000, 25.000 y 30.000 lecturas y se utiliza en las diapositivas.
+También se conserva la [comparación anterior](evidencias/ejecucion-http-optimizada/README.md).
 
 El benchmark mide únicamente el tiempo total de la petición, desde el envío del
 lote hasta la lectura completa de la respuesta. Los resúmenes, el informe y la
