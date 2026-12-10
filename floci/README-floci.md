@@ -10,7 +10,8 @@ Con Docker Desktop abierto y el motor de contenedores Linux activo, ejecuta este
 .\floci\iniciar.ps1
 ```
 
-El script usa el clúster `voltrix-final`, la imagen de GHCR etiquetada con el SHA actual de `origin/main` y el Inventario publicado del Equipo 1. Arranca todo el despliegue local y termina con `OK` si pasa la prueba funcional. La ejecución completa requiere acceso a GitHub, GHCR y al servidor de Inventario.
+
+El script usa `voltrix-final` como nombre base del clúster, la imagen de GHCR etiquetada con el SHA actual de `origin/main` y el Inventario publicado del Equipo 1. Arranca todo el despliegue local y termina con `OK` si pasa la prueba funcional. La ejecución completa requiere acceso a GitHub, GHCR y al servidor de Inventario.
 
 ## 2. Qué prepara el script
 
@@ -18,7 +19,7 @@ El script usa el clúster `voltrix-final`, la imagen de GHCR etiquetada con el S
 
 Después llama a `desplegar.ps1` para preparar el namespace `voltrix`, el `Secret` de la base de datos y el `ConfigMap` de Inventario. Aplica el volumen y el despliegue de PostgreSQL, ejecuta las migraciones con un `Job` y levanta el Deployment y el Service de Telemetría. Por último ejecuta `probar.ps1`.
 
-Si repites el comando, reutiliza el clúster registrado, el volumen de PostgreSQL y el `Secret`. Usa `-Cluster otro-nombre` para una prueba con un clúster y una base nuevos.
+Si repites el comando, reutiliza el clúster registrado, el volumen de PostgreSQL y el `Secret`. Si Docker conservó el contenedor anterior y Floci perdió su registro, el script prueba nombres con sufijo, como `voltrix-final-2`, hasta encontrar un clúster registrado o un nombre libre. Cuando crea un clúster, inicia una base nueva y conserva los contenedores y los datos anteriores. Puedes repetir el comando sin cambiar el nombre base. Usa `-Cluster otro-nombre` para ensayar desde cero por separado.
 
 ## 3. Cambiar el número de réplicas
 
@@ -58,11 +59,38 @@ La prueba se ejecuta al final del comando principal. Este comando guarda la sali
 
 La prueba debe terminar en `OK`. Lee el número configurado en el Deployment, comprueba que todos sus pods estén listos en el Service y revisa `/health` en cada uno y a través del Service. Después consulta Inventario desde un pod y ejecuta los modos secuencial y paralelo en dos pods distintos. Cada modo procesa dos lecturas y descarta las otras dos. El otro pod recupera las lecturas válidas de cada lote, lo que comprueba que comparten los datos.
 
-La prueba consulta Inventario con dos activos de la planta, uno de otra planta y un ID desconocido. Por defecto usa `PL-001-BB-01` y `PL-001-PS-01` como activos válidos. Para volver a probar un despliegue, ejecuta `.\floci\probar.ps1 -Contenedor floci-aws-eks-voltrix-final`. Si cambia el catálogo, ajusta `-Planta`, `-ActivoValido`, `-SegundoActivoValido`, `-ActivoOtraPlanta` y `-ActivoDesconocido`. Los lotes omiten `estadoReportado` y cada uno usa una métrica única para localizar sus lecturas.
+La prueba consulta Inventario con dos activos de la planta, uno de otra planta y un ID desconocido. Por defecto usa `PL-001-BB-01` y `PL-001-PS-01` como activos válidos. Para repetir solo la prueba, ejecuta `probar.ps1` con `-Contenedor` y el nombre que imprimió `iniciar.ps1` en `Contenedor de Kubernetes`. Si cambia el catálogo, ajusta `-Planta`, `-ActivoValido`, `-SegundoActivoValido`, `-ActivoOtraPlanta` y `-ActivoDesconocido`. Los lotes de la prueba básica omiten `estadoReportado` y cada uno usa una métrica única para localizar sus lecturas.
 
 La [evidencia del Avance 2](evidencia-sprint2.txt) documenta la prueba con dos réplicas. Para la entrega final guarda la salida con el SHA de la imagen usada. Los tiempos de esta prueba corresponden a lotes pequeños. La [comparación de rendimiento del equipo](../benchmarks/evidencias/benchmark-30000/README.md) utiliza lotes mayores.
 
+### Probar el cambio de estado en Inventario
+
+Usa el ID de un activo dedicado que el Equipo 1 autorice a modificar. El ID es el campo `id` del catálogo, como `PL-001-PS-07`. El activo queda en el estado nuevo después de la prueba.
+
+```powershell
+.\floci\iniciar.ps1 -ActivoPruebaEstado 'ID-AUTORIZADO-POR-EQUIPO-1'
+```
+
+Si el clúster ya está desplegado, puedes usar el mismo parámetro con `probar.ps1`. Cambia el nombre de contenedor del ejemplo por el que imprimió `iniciar.ps1`.
+
+```powershell
+.\floci\probar.ps1 -Contenedor floci-aws-eks-voltrix-final -ActivoPruebaEstado 'ID-AUTORIZADO-POR-EQUIPO-1'
+```
+
+La prueba consulta la planta, el estado y `actualizadoEn` del activo. Envía una lectura con `estadoReportado` y una fecha posterior a la última actualización. Pasa de `operativo` a `en_mantenimiento`, de `en_mantenimiento` a `operativo`, o de `fuera_de_servicio` a `en_mantenimiento`. Telemetría solicita la transición mediante `POST /activos/actualizaciones-estado`. La segunda consulta a Inventario debe devolver el estado nuevo y la misma fecha de la lectura para que la prueba se dé por aprobada.
+
+La salida registra las respuestas antes y después del cambio. Para documentar la llamada a `POST /activos/actualizaciones-estado`, pídele al Equipo 1 el log del proveedor para la hora de la lectura y el consumidor `equipo-2`.
+
 ## 7. Diagnosticar y repetir desde cero
+
+Si la primera creación del clúster agota el tiempo de espera, deja Docker abierto. Floci puede seguir preparando el clúster. Puedes descargar la imagen de K3s por adelantado y volver a ejecutar el mismo comando cuando termine la descarga.
+
+```powershell
+docker pull rancher/k3s:latest
+.\floci\iniciar.ps1
+```
+
+El script reutiliza el clúster si Floci ya lo registró. Si la descarga o la creación vuelve a fallar, revisa los logs de Floci. Para consultar Kubernetes, usa el nombre de contenedor que imprimió `iniciar.ps1`.
 
 ```powershell
 $nodo = 'floci-aws-eks-voltrix-final'
@@ -73,5 +101,3 @@ docker exec $nodo kubectl -n voltrix logs -l app=telemetria --prefix=true --tail
 ```
 
 Si aparece `ImagePullBackOff`, comprueba la etiqueta de la imagen y que el nodo pueda acceder al registro. Si falla Inventario, revisa la URL y la respuesta HTTP que muestra la prueba.
-
-Si Docker conserva el contenedor de un clúster cuyo registro se perdió al reiniciar Floci, usa un nombre nuevo con `-Cluster`. Eso también permite repetir la creación completa con una base vacía y conservar el entorno anterior.

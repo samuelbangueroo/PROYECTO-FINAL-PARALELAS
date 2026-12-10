@@ -7,10 +7,14 @@ param(
     [string]$ActivoValido = 'PL-001-BB-01',
     [string]$SegundoActivoValido = 'PL-001-PS-01',
     [string]$ActivoOtraPlanta = 'PL-002-TB-01',
-    [string]$ActivoDesconocido = 'PL-999-PS-01'
+    [string]$ActivoDesconocido = 'PL-999-PS-01',
+    [string]$ActivoPruebaEstado
 )
 
 $ErrorActionPreference = 'Stop'
+if ($ActivoPruebaEstado -and $ActivoPruebaEstado -cnotmatch '\A[A-Za-z0-9_-]{1,64}\z') {
+    throw 'ActivoPruebaEstado debe ser el ID de Inventario (1 a 64 letras, numeros, guiones o guiones bajos).'
+}
 $ids = @($ActivoValido, $SegundoActivoValido, $ActivoOtraPlanta, $ActivoDesconocido)
 if (@($ids | Sort-Object -Unique).Count -ne 4) {
     throw 'Usa cuatro activos distintos: dos de la planta, uno de otra planta y uno inexistente.'
@@ -169,6 +173,54 @@ foreach ($caso in $casos) {
             throw "Falta la lectura de $($esperada.activoId) del modo $modo."
         }
     }
+}
+
+if ($ActivoPruebaEstado) {
+    $solicitudActivo = @{ ids = @($ActivoPruebaEstado) }
+    $antes = Invoke-ApiEnPod $podA inventario '/activos/consulta' $solicitudActivo
+    "POST /activos/consulta antes del cambio: $($antes | ConvertTo-Json -Depth 8 -Compress)"
+    $activos = @($antes.body.encontrados | Where-Object { $_.id -ceq $ActivoPruebaEstado })
+    if ($antes.status -ne 200 -or $activos.Count -ne 1 -or !$activos[0].plantaId -or !$activos[0].actualizadoEn) {
+        throw "Inventario no devolvio el activo de prueba $ActivoPruebaEstado con su planta y fecha de actualizacion."
+    }
+
+    $activo = $activos[0]
+    $estadoNuevo = switch -CaseSensitive ($activo.estado) {
+        'operativo' { 'en_mantenimiento' }
+        'en_mantenimiento' { 'operativo' }
+        'fuera_de_servicio' { 'en_mantenimiento' }
+        default { throw "Estado de Inventario desconocido para ${ActivoPruebaEstado}: $($activo.estado)." }
+    }
+    $fechaEstado = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
+    if ([DateTimeOffset]$fechaEstado -le [DateTimeOffset]$activo.actualizadoEn) {
+        throw "La hora de la lectura debe ser posterior a $($activo.actualizadoEn), el ultimo cambio de $ActivoPruebaEstado."
+    }
+
+    $lecturaEstado = @{
+        plantaId = $activo.plantaId
+        activoId = $ActivoPruebaEstado
+        fechaHora = $fechaEstado
+        metrica = "$marca-estado"
+        valor = 250
+        unidad = 'W'
+        estadoReportado = $estadoNuevo
+    }
+    $rutaEstado = '/telemetria?modo=secuencial&workers=1'
+    "Reportando $estadoNuevo para $ActivoPruebaEstado a las $fechaEstado mediante Telemetria."
+    $respuestaEstado = Invoke-ApiEnPod $podA telemetria $rutaEstado @{ lecturas = @($lecturaEstado) }
+    "POST $rutaEstado con estadoReportado: $($respuestaEstado | ConvertTo-Json -Depth 8 -Compress)"
+    if ($respuestaEstado.status -ne 200 -or $respuestaEstado.body.procesadas -ne 1 -or $respuestaEstado.body.descartadas -ne 0) {
+        throw "Telemetria no proceso la lectura con estadoReportado de $ActivoPruebaEstado."
+    }
+
+    $despues = Invoke-ApiEnPod $podB inventario '/activos/consulta' $solicitudActivo
+    "POST /activos/consulta despues del cambio: $($despues | ConvertTo-Json -Depth 8 -Compress)"
+    $actualizado = $despues.body.encontrados | Where-Object { $_.id -ceq $ActivoPruebaEstado }
+    if ($despues.status -ne 200 -or $actualizado.estado -cne $estadoNuevo -or !$actualizado.actualizadoEn -or
+        [DateTimeOffset]$actualizado.actualizadoEn -ne [DateTimeOffset]$fechaEstado) {
+        throw "Inventario no confirmo el cambio de $ActivoPruebaEstado a $estadoNuevo con fecha $fechaEstado."
+    }
+    "OK: Inventario confirmo $($activo.estado) -> $estadoNuevo para $ActivoPruebaEstado con actualizadoEn=$fechaEstado."
 }
 
 "OK: $replicas replicas listas, consulta HTTP a Inventario, secuencial con 1 worker, paralelo con 2 y lecturas recuperadas desde el otro pod."
