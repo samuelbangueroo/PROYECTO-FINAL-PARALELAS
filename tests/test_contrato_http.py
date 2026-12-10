@@ -44,6 +44,7 @@ def test_health_responde_503_si_la_base_falla(api, estado):
     assert respuesta.status_code == 503
     assert respuesta.json()["baseDatos"] == "error"
     assert respuesta.json()["estado"] == "no_disponible"
+    assert respuesta.json()["version"] == "1.0.0"
     assert respuesta.headers["X-Request-Id"]
 
 
@@ -52,6 +53,7 @@ def test_health_no_consulta_inventario(api):
     respuesta = cliente.get("/health")
     assert respuesta.status_code == 200
     assert respuesta.json()["baseDatos"] == "ok"
+    assert respuesta.json()["version"] == "1.0.0"
     repositorio.disponible.assert_called_once()
     assert inventario.mock_calls == []
 
