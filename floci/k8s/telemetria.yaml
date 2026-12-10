@@ -15,7 +15,7 @@ kind: Deployment
 metadata:
   name: telemetria
 spec:
-  replicas: 2
+  replicas: __REPLICAS_TELEMETRIA__
   selector:
     matchLabels:
       app: telemetria

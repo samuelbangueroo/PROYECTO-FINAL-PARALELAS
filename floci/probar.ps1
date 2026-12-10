@@ -80,15 +80,26 @@ if ($ImagenEsperada -and $imagen -cne $ImagenEsperada) {
 $config = Invoke-Kubectl get configmap telemetria-config -o json | ConvertFrom-Json
 "Inventario: $($config.data.INVENTARIO_URL)"
 
-$slices = Invoke-Kubectl get endpointslice -l kubernetes.io/service-name=telemetria -o json | ConvertFrom-Json
-$pods = @($slices.items | ForEach-Object { $_.endpoints } |
-    Where-Object { $_.conditions.ready -and $_.targetRef.kind -eq 'Pod' } |
-    ForEach-Object { $_.targetRef.name } | Sort-Object -Unique)
-if ($deploy.status.readyReplicas -ne 2 -or $pods.Count -ne 2) {
-    throw 'Se requieren dos replicas listas y dos pods disponibles en el Service.'
+$replicas = $deploy.spec.replicas
+if ($replicas -lt 2 -or $deploy.status.readyReplicas -ne $replicas) {
+    throw "Deben estar listas las $replicas replicas configuradas y haber al menos dos."
 }
 
-$podA, $podB = $pods
+$limite = [DateTime]::UtcNow.AddSeconds(30)
+do {
+    $slices = Invoke-Kubectl get endpointslice -l kubernetes.io/service-name=telemetria -o json | ConvertFrom-Json
+    $pods = @($slices.items | ForEach-Object { $_.endpoints } |
+        Where-Object { $_.conditions.ready -and $_.targetRef.kind -eq 'Pod' } |
+        ForEach-Object { $_.targetRef.name } | Sort-Object -Unique)
+    if ($pods.Count -eq $replicas) { break }
+    Start-Sleep -Seconds 1
+} while ([DateTime]::UtcNow -lt $limite)
+if ($pods.Count -ne $replicas) {
+    throw "El Service tiene $($pods.Count) pods listos y el Deployment requiere $replicas."
+}
+
+$podA = $pods[0]
+$podB = $pods[1]
 foreach ($pod in $pods) {
     $salud = Invoke-ApiEnPod $pod telemetria '/health'
     if ($salud.status -ne 200 -or $salud.body.baseDatos -ne 'ok') {
@@ -160,4 +171,4 @@ foreach ($caso in $casos) {
     }
 }
 
-'OK: dos replicas listas, consulta HTTP a Inventario, secuencial con 1 worker, paralelo con 2 y lecturas recuperadas desde el otro pod.'
+"OK: $replicas replicas listas, consulta HTTP a Inventario, secuencial con 1 worker, paralelo con 2 y lecturas recuperadas desde el otro pod."
