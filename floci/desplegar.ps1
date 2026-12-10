@@ -12,7 +12,10 @@ param(
     [string]$Contenedor = 'floci-aws-eks-voltrix-sprint2-final',
     [ValidateLength(1, 63)]
     [ValidatePattern('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')]
-    [string]$Espacio = 'voltrix'
+    [string]$Espacio = 'voltrix',
+
+    [ValidateRange(2, 2147483647)]
+    [int]$Replicas = 2
 )
 
 $ErrorActionPreference = 'Stop'
@@ -97,7 +100,9 @@ try {
 } finally {
     $sha.Dispose()
 }
-$manifiesto = (Get-Content -Raw -LiteralPath "$PSScriptRoot/k8s/telemetria.yaml").Replace('__IMAGEN_TELEMETRIA__', $Imagen).Replace('__HASH_CONFIG__', $hash)
+$manifiesto = Get-Content -Raw -LiteralPath "$PSScriptRoot/k8s/telemetria.yaml"
+$manifiesto = $manifiesto.Replace('__IMAGEN_TELEMETRIA__', $Imagen)
+$manifiesto = $manifiesto.Replace('__HASH_CONFIG__', $hash).Replace('__REPLICAS_TELEMETRIA__', [string]$Replicas)
 Apply-KubectlYaml $manifiesto
 Invoke-Kubectl rollout status deployment/telemetria --timeout=240s
 Invoke-Kubectl get 'deployment,service,pvc'
