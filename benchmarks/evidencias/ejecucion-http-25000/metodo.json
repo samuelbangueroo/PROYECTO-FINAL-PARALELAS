@@ -1,0 +1,16 @@
+{
+  "sustitucion": "Solo las tres configuraciones de 25000; las otras doce filas permanecen exactamente iguales.",
+  "fuente_resultados_conservados": "benchmarks/evidencias/ejecucion-http-optimizada/resumen.json",
+  "fuente_25000": "benchmarks/evidencias/ejecucion-http-25000/resumen.json",
+  "sha256_procesamiento_api": "a35ef09ed19f9f90d50ead341f8637408ad159ffd386017ba04495b651c466e6",
+  "recursos": "API 512 MiB, MAX_WORKERS=4; PostgreSQL 256 MiB; 2 nucleos fisicos, 4 hilos logicos",
+  "lotes_25000": [
+    {
+      "cantidad": 25000,
+      "archivo": "datos/lote-25000.json",
+      "sha256": "8f1fa70dc335985be2d6b465aabd83baceff98f8a158e3336f0788b6406922b6",
+      "activos_distintos": 8
+    }
+  ],
+  "nota": "Inventario real remoto; valores sinteticos y mismos activos reales. Cada configuracion reutiliza la misma carga. Los resultados proceden de las sesiones documentadas."
+}

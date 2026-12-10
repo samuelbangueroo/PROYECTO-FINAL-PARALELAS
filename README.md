@@ -1,97 +1,231 @@
-# PROYECTO-FINAL-PARALELAS
+# Voltrix Energy · Telemetría de Plantas
 
-## Benchmark local · Avance 2
+Servicio del **Equipo 2** para recibir lecturas de plantas, validarlas contra
+Inventario de Activos y conservar su histórico en PostgreSQL. Expone una API REST
+para Alertas, Reportes y Pronóstico. Implementa una línea base secuencial y
+descomposición de datos por activo con un pool persistente de procesos.
 
-El paquete [benchmarks](benchmarks/README.md) compara la ingesta secuencial y paralela
-con datos generados o lecturas importadas desde JSON. Valida los activos distintos,
-los workers efectivos y los descartes; distingue tiempo HTTP y procesamiento.
-La medición completa requiere Inventario operativo y PostgreSQL local.
+## Sustentación final · 10 de diciembre de 2026
 
-## Kubernetes local · Sprint 2
+Abrir [las diapositivas HTML](docs/sustentacion/index.html) en el navegador.
+Son 12 diapositivas para 15 minutos. Funcionan sin conexión, sin dependencias y sin iniciar la API.
 
-La [guía de Floci](floci/README-floci.md#6-sprint-2--dos-réplicas-de-telemetría-con-inventario)
-despliega dos réplicas con PostgreSQL compartido y verifica la consulta a Inventario
-y ambos modos de procesamiento. La [evidencia](floci/evidencia-sprint2.txt) registra la prueba.
+- **← / → o espacio:** navegar. **Inicio / Fin:** primera o última diapositiva.
+- **F:** pantalla completa. **N:** notas. **O:** índice. **?:** ayuda.
+- La tabla y la gráfica usan los resultados elegidos para la sustentación. **Ctrl + P** imprime todas las diapositivas.
+- [Guion de exposición](docs/sustentacion/GUION.md).
+- [Fuentes, cobertura de la rúbrica y evidencias pendientes](docs/sustentacion/FUENTES.md).
+- [Capturas de integración con Inventario y los equipos 4 y 5](docs/sustentacion/EVIDENCIAS-INTEGRACION.md).
+- [Verificaciones de esta entrega](docs/sustentacion/VERIFICACION.md).
 
-## API de Telemetría
+La presentación usa el código del proyecto y los resultados de
+`benchmarks/evidencias/benchmark-final`, seleccionados por el equipo. Esta entrega
+añade documentación y pruebas sin modificar la aplicación ni las mediciones.
 
-Desde la raíz del repositorio, copia `.env.example` a `.env` si aún no existe y ejecuta
-`docker compose up --build`. Si ya tienes un `.env`, añade o actualiza
-`INVENTARIO_URL=http://inventario-voltrix.duckdns.org:7060`.
-Compose inicia PostgreSQL, aplica las migraciones y expone la API en el puerto 8080.
+## Inicio rápido
 
-El contrato se sirve en `/openapi.yaml` y Swagger UI está en `/docs`.
+Requiere Docker con **contenedores Linux**, Docker Compose y acceso a Inventario.
+Para desarrollar y probar se necesita Python >=3.13 y uv. La API paralela usa
+`forkserver`, disponible en Linux.
 
-```bash
-curl -i http://localhost:8080/health
-curl -i -X POST http://localhost:8080/telemetria \
-  -H 'Content-Type: application/json' \
-  -d '{"lecturas":[
+Desde la raíz, copiar `.env.example` a `.env` **solo si no existe**, cambiar la
+contraseña y comprobar `INVENTARIO_URL`. No publicar `.env`.
+
+```powershell
+Copy-Item .env.example .env   # Solo en la primera configuración
+docker compose up -d --build
+docker compose ps
+curl.exe --fail http://localhost:8080/health
+```
+
+Compose inicia PostgreSQL, aplica `alembic upgrade head` y expone la API en **8080**.
+PostgreSQL usa **5433** dentro de la red privada y no publica puertos.
+El volumen `pgdata` conserva las lecturas entre reemplazos de contenedores.
+
+| Variable | Uso |
+|---|---|
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Base y credenciales del Compose |
+| `INVENTARIO_URL` | URL base del servicio del Equipo 1 |
+| `DATABASE_URL` | Requerida por la aplicación; Compose la construye con el host `db` |
+| `MAX_WORKERS` | Tope del pool, 2 por defecto. Compose base no transmite esta variable del host |
+
+El ejemplo configura Inventario en `http://inventario-voltrix.duckdns.org:7060`.
+Confirmar su URL vigente en el directorio compartido. Para cuatro workers locales,
+usar el override de [benchmarks](benchmarks/README.md), que configura tope y memoria.
+
+## API y contrato
+
+| Operación | Propósito |
+|---|---|
+| `POST /telemetria?modo=secuencial\|paralelo&workers=1..64` | Ingesta y métricas del modo ejecutado |
+| `GET /telemetria/{plantaId}` | Histórico filtrado y paginado |
+| `GET /health` | Disponibilidad de PostgreSQL |
+| `GET /openapi.yaml` | Contrato publicado |
+| `GET /docs` | Swagger UI |
+
+El modo por defecto es `paralelo`. Cada lectura requiere `plantaId`, `activoId`,
+`fechaHora` RFC 3339 con zona horaria, `metrica`, `valor` numérico finito y `unidad`.
+`estadoReportado` es opcional, pero debe contener un estado válido si aparece.
+Los esquemas rechazan campos adicionales.
+
+La consulta admite `desde` inclusivo, `hasta` exclusivo, `activoId`, `tipoActivo`,
+`metrica`, `limit` (1–200, por defecto 50) y `offset` (>=0, por defecto 0).
+`X-Next-Offset` indica otra página. El repositorio ordena por fecha e ID interno
+antes de paginar y pide una fila adicional para detectar si hay más resultados.
+
+Guardar este cuerpo como `lote.json`. Revalidar los IDs si cambia el catálogo:
+
+```json
+{
+  "lecturas": [
     {"plantaId":"PL-001","activoId":"PL-001-PS-01","fechaHora":"2026-11-19T15:30:00Z","metrica":"potencia","valor":250,"unidad":"W"},
     {"plantaId":"PL-001","activoId":"PL-002-TB-01","fechaHora":"2026-11-19T15:30:00Z","metrica":"potencia","valor":250,"unidad":"W"},
     {"plantaId":"PL-001","activoId":"PL-999-PS-01","fechaHora":"2026-11-19T15:30:00Z","metrica":"potencia","valor":250,"unidad":"W"}
-  ]}'
-curl -i 'http://localhost:8080/telemetria/PL-001?desde=2026-11-19T00:00:00Z&metrica=potencia&limit=10'
+  ]
+}
 ```
 
-El Inventario publicado acepta consultas por lotes con IDs del catálogo.
-El ejemplo envía tres IDs y debe devolver una lectura procesada y dos
-descartadas, una por planta incorrecta y otra por activo desconocido.
+```powershell
+curl.exe -i -X POST "http://localhost:8080/telemetria?modo=secuencial&workers=1" -H "Content-Type: application/json" --data-binary "@lote.json"
+curl.exe -i "http://localhost:8080/telemetria/PL-001?metrica=potencia&limit=10"
+```
 
-La ingesta consulta Inventario para validar los activos y sus plantas.
-Persiste las lecturas válidas en PostgreSQL, reporta los descartes y, si
-hay estados reportados, envía a Inventario los cambios en orden cronológico.
-Las actualizaciones de Inventario se solicitan antes de guardar el lote local.
-Si Inventario falla, la API devuelve `502`; los cambios ya aplicados en
-Inventario pueden haberse conservado.
+Con ese catálogo se espera una lectura procesada y dos descartadas, por planta
+incorrecta y activo desconocido. La respuesta incluye conteos, activos inválidos
+cuando corresponde y métricas del modo realmente ejecutado.
 
-### Procesamiento secuencial y paralelo
+## Arquitectura y procesamiento
 
-`POST /telemetria?modo=secuencial|paralelo&workers=1..64` (por defecto `paralelo`).
-Las lecturas válidas se agrupan por activo y se reparten en particiones
-equilibradas por cantidad de lecturas (`app/services/procesamiento.py`). Cada
-partición se procesa con la misma función pura: ordena por `fechaHora`, colapsa
-las rachas de `estadoReportado` y calcula estadísticas de `valor`. En modo
-secuencial se procesa una sola partición en el hilo de la petición; en modo
-paralelo, un `ProcessPoolExecutor` persistente. Solo el hilo principal guarda,
-en una transacción.
+| Carpeta | Responsabilidad |
+|---|---|
+| `app/routers`, `app/schemas` | HTTP y contrato de entrada y salida |
+| `app/services` | Coordinación de ingesta, consultas y procesamiento |
+| `app/clients` | Adaptador HTTP de Inventario |
+| `app/repositories`, `app/models` | Persistencia mediante SQLAlchemy |
+| `app/core` | Configuración, conexión y tipos compartidos |
 
-- `workers` efectivo = `min(workers pedidos, activos válidos, MAX_WORKERS)`.
-  Si no se envía, se usa `min(CPUs, MAX_WORKERS)`. En secuencial siempre es 1.
-- `MAX_WORKERS` (variable de entorno) vale 2 por defecto, por el límite de 256 MiB del contenedor.
-- `duracionMs` mide solo particionar, procesar y reunir. No incluye leer la
-  petición, Inventario ni el guardado. `elementos` son las lecturas válidas procesadas.
+La ingesta consulta Inventario, filtra, procesa, comunica cambios de estado y guarda
+el lote local. Inventario mantiene el estado vigente y Telemetría el histórico.
 
-El modo paralelo prepara los grupos en una sola pasada y transporta las fechas UTC
-como claves binarias cronológicas; otras zonas fijas usan enteros de microsegundos.
-Esto evita serializar un objeto de zona horaria por lectura. Los workers ejecutan la misma función de estadísticas y
-cambios que la versión secuencial. Las fechas de los cambios se restituyen desde
-las lecturas originales, conservando su zona y precisión. Para fechas sin zona
-o con zonas dependientes de la fecha se conserva el transporte original.
-El tiempo de preparación y transporte sigue incluido en `duracionMs`.
-La [comparación antes/después](benchmarks/evidencias/optimizacion-paralelo/README.md)
-conserva las mediciones de esta optimización y sus límites.
+`Particionador` agrupa por activo y asigna grupos de mayor a menor a la partición
+menos cargada (LPT). **Un activo nunca se divide**. `procesar_particion` ordena
+cronológicamente, colapsa rachas y calcula cantidad, mínimo, máximo y media.
+Secuencial usa una partición; paralelo usa `ProcessPoolExecutor` persistente.
+Los workers no acceden a red, base ni ORM. Las fechas compactas conservan orden,
+zona y microsegundos. La [comparación de optimización](benchmarks/evidencias/optimizacion-paralelo/README.md)
+documenta ese cambio previo y sus límites.
 
-Pruebas y reglas de capas (dependencias de desarrollo):
+- Workers efectivos: `min(pedidos, activos válidos distintos, MAX_WORKERS)`.
+  Sin `workers` se parte de las CPU disponibles y se aplica el tope.
+  Secuencial reporta 1. Sin lecturas válidas no se lanza el pool.
+- `elementos` cuenta lecturas válidas. `duracionMs` conserva su significado actual:
+  preparar, particionar, procesar y reunir. El benchmark HTTP mide la petición completa.
+- El proceso principal guarda las lecturas en una transacción local. Los resúmenes
+  no se guardan como agregados ni se devuelven en el POST. El envío de estados se
+  calcula desde las lecturas válidas contrastando fecha y estado con Inventario.
+- Se puede inyectar otro `RepositorioTelemetria` con `crear_app(repositorio)`.
+  Su interfaz define `guardar`, `consultar` y `disponible`.
+
+## Pruebas y reglas de dependencias
 
 ```bash
-uv run python -m pytest
+uv sync --group dev
+uv run python -m pytest tests benchmarks/tests -q
 uv run lint-imports
 ```
 
-### Integración con PostgreSQL
+Se incluye `benchmarks/tests` expresamente: el `testpaths` actual solo descubre
+`tests` por defecto. Se comprueban equivalencia, reparto, fechas, concurrencia,
+rollback, activos, estados, errores HTTP, salud y paginación. Import-linter verifica
+las capas y la pureza del módulo de workers.
 
-La presentación está en `app/routers` y `app/schemas`, y el servicio que
-coordina la ingesta y la consulta está en `app/services`.
+En Windows, `tests/conftest.py` cambia **solo durante pytest** el contexto solicitado
+de `forkserver` a `spawn`, con procesos reales. Producción conserva su configuración
+Linux. Los tests HTTP y de Inventario usan dobles, y el rollback usa SQLite.
+No reemplazan una prueba con PostgreSQL real o el consumo entre equipos.
 
-La aplicación usa PostgreSQL por defecto. Para pruebas se puede pasar otro
-`RepositorioTelemetria` a `crear_app(repositorio)`. La interfaz define tres
-operaciones:
+## Benchmark local
 
-- `guardar(lecturas)` persiste el lote completo en una transacción.
-- `consultar(filtros, offset=..., limite=...)` aplica los filtros y ordena
-  por fecha e ID interno antes de paginar. La API pide hasta 201 filas
-  para detectar si hay otra página y devuelve como máximo 200.
-- `disponible()` comprueba rápidamente la conexión que usa el repositorio.
-  Los fallos de almacenamiento se traducen a `RepositorioNoDisponible`
-  para que la API devuelva el `503` del contrato.
+La [guía de benchmark](benchmarks/README.md) documenta preparación, ejecución y
+auditoría de lotes equivalentes, generados o importados. Medir **localmente**, no
+en EC2. Los tests del cliente simulan respuestas y no son evidencia de rendimiento.
+
+La [comparación final](benchmarks/evidencias/benchmark-final/README.md)
+conserva 75 muestras, cinco rondas por configuración y un calentamiento excluido.
+Medianas del **tiempo total de la petición**, en milisegundos:
+
+| Lecturas | Secuencial / 1 | Paralelo / 2 | Paralelo / 4 |
+|---:|---:|---:|---:|
+| 100 | 442,99 | 321,35 | 387,86 |
+| 1.000 | 900,95 | 1.186,10 | 586,47 |
+| 5.000 | 1.730,78 | 2.237,69 | 1.552,87 |
+| 25.000 | 4.005,91 | 4.496,93 | 3.873,09 |
+| 30.000 | 6.679,29 | 7.415,13 | 6.462,65 |
+
+Con 30.000, paralelo/4 obtiene **1,034×** de aceleración y **3,24% menos tiempo**.
+Con 25.000, paralelo/4 reduce el tiempo un **3,32%**. Cuatro workers obtienen
+la menor mediana en cuatro de los cinco tamaños. Más workers no garantizan una mejora.
+
+Entorno: Windows 11, Intel Core i3-2100, 2 núcleos físicos / 4 hilos lógicos,
+6,89 GiB RAM. API Docker Linux con 512 MiB y `MAX_WORKERS=4`, PostgreSQL con
+256 MiB, Inventario remoto y valores sintéticos sobre ocho activos existentes,
+semilla 2026 y sin `estadoReportado`. Los resultados reúnen tres sesiones de medición; una se interrumpió por un 502
+del proveedor. La variación de red y recursos
+limita atribuir la diferencia al paralelismo. Los CSV y `metodo.json` conservan
+su procedencia; esta entrega no cambia las mediciones.
+
+También se conserva la [comparación histórica con 30.000](benchmarks/evidencias/benchmark-30000/README.md),
+con su propia procedencia. No mezclar sesiones como si fueran una sola medición.
+
+## Docker, EC2 y entrega continua
+
+Compose define API, PostgreSQL y un contenedor temporal de migración. API y base
+tienen límite de 256 MiB y reinicio `unless-stopped`; PostgreSQL configura buffers
+de 32 MB y hasta 20 conexiones. Solo la API publica un puerto. En la instancia de
+1 GiB se debe comprobar memoria y swap durante una prueba funcional de baja carga.
+
+La CI de PR valida la construcción Docker. Al actualizar main,
+[deploy.yml](.github/workflows/deploy.yml) publica en GHCR y despliega mediante OIDC
+y AWS SSM. [deploy.sh](scripts/deploy.sh) aplica migraciones y comprueba salud.
+La CI actual no ejecuta pytest automáticamente.
+
+El módulo [infra/terraform](infra/terraform/README.md) crea una EC2 nueva con red,
+Docker, swap y arranque automático. Incluye pruebas con un proveedor simulado y un
+workflow de validación. Crear recursos reales requiere revisar el plan y ejecutar
+`apply` por separado; esta publicación no modifica la instancia existente.
+
+## Floci EKS y dos réplicas
+
+La [guía de Floci](floci/README-floci.md#6-sprint-2--dos-réplicas-de-telemetría-con-inventario)
+describe el clúster emulado con K3s. [desplegar.ps1](floci/desplegar.ps1) aplica
+ConfigMap, Secret, PostgreSQL, PVC, migraciones y dos réplicas detrás de un Service.
+Cada pod usa readinessProbe y límite de memoria. Los recursos están en
+[floci/k8s](floci/k8s).
+
+La [evidencia del 3 de diciembre](floci/evidencia-sprint2.txt) registra dos réplicas
+listas, consulta a Inventario, ambos modos y lectura desde el otro pod.
+Es evidencia histórica emulada y no acredita un EKS real ni la disponibilidad
+actual de las versiones finales de los demás equipos.
+
+## Operación y consumo entre equipos
+
+| Código | Situación |
+|---|---|
+| `400 SOLICITUD_INVALIDA` | Datos o parámetros fuera del contrato |
+| `429 SOBRECARGA` | Admisión llena, con `Retry-After: 1` |
+| `502 DEPENDENCIA_FALLIDA` | Fallo o respuesta inválida de Inventario |
+| `503 NO_DISPONIBLE` | Error de almacenamiento |
+
+Las respuestas llevan `X-Request-Id`. Los logs JSON incluyen método, ruta,
+consumidor, estado HTTP y duración. Las llamadas a Inventario incluyen
+`X-Equipo-Consumidor: equipo-2`. El timeout por defecto es 5 segundos; el cliente
+no implementa reintentos automáticos ni propaga el request ID de Telemetría.
+
+`/health` comprueba **solo PostgreSQL**. Los cambios a Inventario ocurren antes de
+guardar el lote: si un paso posterior falla, los cambios remotos aceptados pueden
+permanecer. No hay una transacción distribuida.
+
+Para acreditar consumo real final, mostrar el log del proveedor, hacer una prueba
+pequeña desde EC2 y mantener el directorio compartido con URL base, OpenAPI, salud,
+dependencias, fecha y contacto. El guion propone una demostración y señala las
+evidencias adicionales requeridas por la rúbrica.

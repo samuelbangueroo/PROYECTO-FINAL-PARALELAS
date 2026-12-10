@@ -4,6 +4,7 @@ import contextlib
 import csv
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
+import importlib.util
 import json
 from pathlib import Path
 import sys
@@ -219,6 +220,20 @@ class BenchmarkTest(unittest.TestCase):
         self.preparar()
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             graficar.main(["--carpeta", str(self.folder)])
+
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "matplotlib es opcional")
+    def test_grafica_y_tabla_no_necesitan_tiempos_internos(self):
+        self.folder.mkdir()
+        bench.guardar_json(self.folder / "estado.json", {"estado": "COMPLETADO"})
+        bench.escribir_csv(self.folder / "resumen.csv", [
+            {"cantidad": n, "modo": modo, "workers": workers, "http_mediana_ms": tiempo}
+            for n in (100, 1000)
+            for modo, workers, tiempo in (("secuencial", 1, 200), ("paralelo", 2, 150))
+        ])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(graficar.main(["--carpeta", str(self.folder)]), 0)
+        for nombre in ("comparacion.png", "tabla-tiempo-total.png"):
+            self.assertTrue((self.folder / nombre).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
 
     def test_no_sobrescribe_preparacion(self):
         self.preparar()

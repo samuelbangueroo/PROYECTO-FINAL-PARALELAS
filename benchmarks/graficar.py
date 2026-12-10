@@ -7,6 +7,42 @@ from pathlib import Path
 import sys
 
 
+def generar_tabla(plt, filas, cantidades, configuraciones, carpeta):
+    por_configuracion = {
+        (int(f["cantidad"]), f["modo"], int(f["workers"])): float(f["http_mediana_ms"])
+        for f in filas
+    }
+    columnas = ["Lecturas"] + [
+        "Secuencial" if modo == "secuencial" else f"Paralelo / {workers}"
+        for modo, workers in configuraciones
+    ]
+    datos = []
+    for cantidad in cantidades:
+        fila = [f"{cantidad:,}".replace(",", ".")]
+        for modo, workers in configuraciones:
+            valor = por_configuracion.get((cantidad, modo, workers))
+            fila.append("N/D" if valor is None else
+                        f"{valor:,.2f}".replace(",", "_").replace(".", ",").replace("_", "."))
+        datos.append(fila)
+    fig, ax = plt.subplots(figsize=(max(9, len(columnas) * 2.75), max(4.8, len(datos) * .45 + 2)))
+    ax.axis("off")
+    fig.suptitle("Benchmark de Telemetría", fontsize=23, weight="bold", y=.95, color="#172033")
+    fig.text(.5, .83, "Tiempo total de la petición · Medianas en milisegundos",
+             ha="center", fontsize=13, color="#526077")
+    tabla = ax.table(cellText=datos, colLabels=columnas, cellLoc="center", bbox=[0, 0, 1, .96])
+    tabla.auto_set_font_size(False)
+    tabla.set_fontsize(13)
+    for (i, j), celda in tabla.get_celld().items():
+        celda.set_edgecolor("#cbd5e1")
+        celda.set_linewidth(1)
+        celda.set_facecolor("#172033" if i == 0 else ("#edf2f8" if i % 2 else "white"))
+        celda.set_text_props(color="white" if i == 0 else "#172033",
+                             weight="bold" if i == 0 or j == 0 else "normal")
+    fig.subplots_adjust(left=.04, right=.96, top=.74, bottom=.08)
+    fig.savefig(carpeta / "tabla-tiempo-total.png", dpi=180, facecolor="white")
+    plt.close(fig)
+
+
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--carpeta", required=True, type=Path)
@@ -55,7 +91,9 @@ def main(argv=None):
     fig.subplots_adjust(left=0.09, right=0.97, top=0.75, bottom=0.21)
     fig.savefig(args.carpeta / "comparacion.png", dpi=160, facecolor="white")
     plt.close(fig)
+    generar_tabla(plt, filas, cantidades, configuraciones, args.carpeta)
     print(args.carpeta / "comparacion.png")
+    print(args.carpeta / "tabla-tiempo-total.png")
     return 0
 
 

@@ -1,0 +1,59 @@
+{
+  "sustitucion": "Solo las tres configuraciones de 25000; las otras doce filas permanecen exactamente iguales.",
+  "fuente_resultados_conservados": "benchmarks/evidencias/ejecucion-http-optimizada/resumen.json",
+  "fuente_25000": "benchmarks/evidencias/ejecucion-http-25000/resumen.json",
+  "sha256_procesamiento_api": "a35ef09ed19f9f90d50ead341f8637408ad159ffd386017ba04495b651c466e6",
+  "recursos": "API 512 MiB, MAX_WORKERS=4; PostgreSQL 256 MiB; 2 nucleos fisicos, 4 hilos logicos",
+  "lotes_25000": [
+    {
+      "cantidad": 25000,
+      "archivo": "datos/lote-25000.json",
+      "sha256": "8f1fa70dc335985be2d6b465aabd83baceff98f8a158e3336f0788b6406922b6",
+      "activos_distintos": 8
+    }
+  ],
+  "nota": "Inventario real remoto; valores sinteticos y mismos activos reales. Cada configuracion reutiliza la misma carga. Los resultados proceden de las sesiones documentadas.",
+  "medicion": "Solo tiempo total de la peticion, desde el envio hasta la lectura completa de la respuesta.",
+  "muestras_medidas_publicadas": 75,
+  "repeticiones_por_configuracion": 5,
+  "calentamientos_por_configuracion": 1,
+  "host": {
+    "sistema_operativo": "Windows 11",
+    "nucleos_fisicos": 2,
+    "hilos_logicos": 4,
+    "ram_gib": 6.89
+  },
+  "fuentes": [
+    {
+      "sesion": "ejecucion-optimizada-http-20261203",
+      "tamanos": [
+        100,
+        1000,
+        5000
+      ],
+      "muestras": 45,
+      "base": "datos acumulados",
+      "incidencia": "HTTP 502 de Inventario al calentar 25000; solo se incluyen los tres tamanos completamente medidos"
+    },
+    {
+      "sesion": "ejecucion-optimizada-http-grandes-20261203",
+      "tamanos": [
+        30000
+      ],
+      "muestras": 15,
+      "base": "datos acumulados"
+    },
+    {
+      "sesion": "medicion-25000-20261203",
+      "tamanos": [
+        25000
+      ],
+      "muestras": 15
+    }
+  ],
+  "sha256_fuentes_locales": {
+    "benchmarks/evidencias/ejecucion-http-25000/resumen.json": "624a6c36fbe62dc5fcecf588a29803add2113a2f762c726ee8e35d346517156c",
+    "benchmarks/evidencias/ejecucion-http-25000/muestras.csv": "469f4dfb220cbb51c5e34b13f54e189d853193bc46a9fd0ccb83bb6d5f1dfb58"
+  },
+  "valores_conservados": "Las doce filas de 100, 1000, 5000 y 30000 son identicas a las publicadas previamente. Solo se sustituyeron las tres filas de 25000."
+}
